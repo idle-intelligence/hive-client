@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>hive</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 16px;
+      background: #0a0a0a;
+      color: #b0b0b0;
+      font-family: monospace;
+      font-size: 14px;
+    }
+    #status {
+      margin-bottom: 8px;
+      color: #666;
+    }
+    #status .label { color: #888; }
+    #status .value { color: #ccc; }
+    #status .ok    { color: #4a4; }
+    #status .warn  { color: #a84; }
+    #status .err   { color: #a44; }
+    #progress-bar {
+      height: 2px;
+      background: #222;
+      margin-bottom: 12px;
+      display: none;
+    }
+    #progress-bar .fill {
+      height: 100%;
+      width: 0%;
+      background: #4a4;
+      transition: width 0.3s;
+    }
+    #feed {
+      margin: 0;
+      white-space: pre-wrap;
+      word-break: break-all;
+      line-height: 1.4;
+    }
+  </style>
+</head>
+<body>
+  <div id="status">
+    <span class="label">model:</span> <span id="model-status" class="value">not loaded</span>
+    &nbsp;|&nbsp;
+    <span class="label">hub:</span> <span id="hub-status" class="value">disconnected</span>
+  </div>
+  <div id="progress-bar"><div class="fill"></div></div>
+  <pre id="feed"></pre>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
