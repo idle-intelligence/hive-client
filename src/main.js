@@ -38,7 +38,8 @@ function log(line) {
 function getPeerId() {
   let id = localStorage.getItem("hive_peer_id");
   if (!id) {
-    id = "peer_" + crypto.randomUUID().slice(0, 12);
+    const bytes = crypto.getRandomValues(new Uint8Array(6));
+    id = "peer_" + Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
     localStorage.setItem("hive_peer_id", id);
   }
   return id;
@@ -48,7 +49,8 @@ const peerId = getPeerId();
 
 // --- State ---
 const MODEL = "SmolLM2-1.7B-Instruct-q4f16_1-MLC";
-const HUB_URL = "ws://localhost:8080";
+const HUB_PORT = import.meta.env.VITE_HUB_PORT || 8080;
+const HUB_URL = `ws://${window.location.hostname}:${HUB_PORT}`;
 let ws = null;
 let registered = false;
 let worker = null;
@@ -92,7 +94,7 @@ function initWorker() {
       progressBar.style.display = "block";
       progressFill.style.width = (msg.progress * 100) + "%";
       const pct = Math.round(msg.progress * 100);
-      setPeerArea(`<span class="download">Downloading SmolLM2-1.7B... ${pct}%</span>`);
+      setPeerArea(`<span class="download">${msg.text || "Loading model..."} ${pct}%</span>`);
       updateTitle();
       return;
     }
