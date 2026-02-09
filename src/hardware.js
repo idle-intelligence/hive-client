@@ -24,7 +24,7 @@ export async function detectHardware() {
 }
 
 export function assignTier(profile) {
-  if (!profile.webgpu) return "probe";
-  if (profile.memory_gb >= 16 && profile.cores >= 8) return "carrier";
+  if (!profile.webgpu) return null;
+  if (profile.cores >= 10 && profile.memory_gb >= 8) return "carrier";
   return "drone";
 }

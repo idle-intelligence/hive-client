@@ -37,17 +37,17 @@ function log(line) {
 }
 
 // --- Peer ID ---
-function getPeerId() {
-  let id = localStorage.getItem("hive_peer_id");
-  if (!id) {
-    const bytes = crypto.getRandomValues(new Uint8Array(6));
-    id = "peer_" + Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
-    localStorage.setItem("hive_peer_id", id);
-  }
-  return id;
+function getPeerSuffix() {
+  let raw = localStorage.getItem("hive_peer_id");
+  if (raw) return raw.replace(/^\w+_/, "");
+  const bytes = crypto.getRandomValues(new Uint8Array(6));
+  const suffix = Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+  localStorage.setItem("hive_peer_id", suffix);
+  return suffix;
 }
 
-const peerId = getPeerId();
+const peerSuffix = getPeerSuffix();
+let peerId = null;
 
 // --- State ---
 let model = "SmolLM2-1.7B-Instruct-q4f16_1-MLC";
@@ -336,12 +336,13 @@ async function init() {
   log("[local] detecting hardware...");
   hardware = await detectHardware();
   tier = assignTier(hardware);
+  peerId = (tier || "observer") + "_" + peerSuffix;
   log(`[local] ${hardware.cores} cores, ${hardware.memory_gb}GB RAM, gpu: ${hardware.gpu || "none"}, webgpu: ${hardware.webgpu}, tier: ${tier}`);
 
   if (!hardware.webgpu) {
     joinBtn.disabled = true;
     joinBtn.title = "WebGPU required";
-    log("[local] WebGPU not available \u2014 spectator only");
+    log("[local] WebGPU not available \u2014 observer only");
   }
 
   connectHub();
