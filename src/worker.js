@@ -40,7 +40,7 @@ self.onmessage = async (e) => {
       const reply = await engine.chat.completions.create({
         messages: [
           { role: "system", content: data.system || "You are a helpful assistant." },
-          { role: "user", content: data.prompt },
+          ...data.messages,
         ],
         max_tokens: data.max_tokens || 256,
       });

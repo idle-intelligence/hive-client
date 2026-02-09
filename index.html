@@ -5,15 +5,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>hive</title>
   <style>
-    body {
+    * { box-sizing: border-box; }
+    html, body {
       margin: 0;
-      padding: 16px;
+      height: 100%;
       background: #0a0a0a;
       color: #b0b0b0;
       font-family: monospace;
       font-size: 14px;
     }
+    body {
+      display: flex;
+      flex-direction: column;
+      padding: 16px;
+    }
     #status {
+      flex-shrink: 0;
       margin-bottom: 8px;
       color: #666;
     }
@@ -22,7 +29,21 @@
     #status .ok    { color: #4a4; }
     #status .warn  { color: #a84; }
     #status .err   { color: #a44; }
+    #join-btn {
+      background: #1a2a1a;
+      border: 1px solid #3a3;
+      color: #4a4;
+      font-family: monospace;
+      font-size: 13px;
+      padding: 2px 10px;
+      cursor: pointer;
+    }
+    #join-btn:hover { background: #1f331f; color: #5b5; }
+    #join-btn:disabled { opacity: 0.5; cursor: default; }
+    #peer-area .download { color: #a84; }
+    #peer-area .badge { color: #4a4; }
     #progress-bar {
+      flex-shrink: 0;
       height: 2px;
       background: #222;
       margin-bottom: 12px;
@@ -35,21 +56,81 @@
       transition: width 0.3s;
     }
     #feed {
+      flex: 1;
       margin: 0;
+      overflow-y: auto;
       white-space: pre-wrap;
       word-break: break-all;
       line-height: 1.4;
     }
+    #feed .mine { color: #e0e0e0; }
+    #feed .winner {
+      animation: flash-green 1.5s ease-out;
+    }
+    @keyframes flash-green {
+      0%   { color: #4f4; background: rgba(68, 170, 68, 0.15); }
+      100% { color: #e0e0e0; background: transparent; }
+    }
+    #ask {
+      flex-shrink: 0;
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid #222;
+    }
+    #ask input {
+      flex: 1;
+      background: #111;
+      border: 1px solid #333;
+      color: #ccc;
+      font-family: monospace;
+      font-size: 14px;
+      padding: 8px;
+      outline: none;
+    }
+    #ask input:focus { border-color: #555; }
+    #ask input::placeholder { color: #555; }
+    #ask input:disabled { opacity: 0.5; }
+    #ask button {
+      background: #222;
+      border: 1px solid #333;
+      color: #888;
+      font-family: monospace;
+      font-size: 14px;
+      padding: 8px 16px;
+      cursor: pointer;
+    }
+    #ask button:hover { background: #2a2a2a; color: #ccc; }
+    #ask button:disabled { opacity: 0.5; cursor: default; }
+    #answer {
+      flex-shrink: 0;
+      margin-top: 8px;
+      padding: 8px;
+      background: #111;
+      border: 1px solid #222;
+      white-space: pre-wrap;
+      word-break: break-all;
+      line-height: 1.4;
+      display: none;
+    }
+    #answer .answer-label { color: #666; }
+    #answer .answer-text { color: #ccc; }
   </style>
 </head>
 <body>
   <div id="status">
-    <span class="label">model:</span> <span id="model-status" class="value">not loaded</span>
-    &nbsp;|&nbsp;
     <span class="label">hub:</span> <span id="hub-status" class="value">disconnected</span>
+    &nbsp;|&nbsp;
+    <span id="peer-area"><button id="join-btn">Join the Swarm</button></span>
   </div>
   <div id="progress-bar"><div class="fill"></div></div>
   <pre id="feed"></pre>
+  <div id="answer"><span class="answer-label">answer: </span><span class="answer-text"></span></div>
+  <div id="ask">
+    <input id="ask-input" type="text" placeholder="ask the swarm..." maxlength="1000" />
+    <button id="ask-btn">ask</button>
+  </div>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>

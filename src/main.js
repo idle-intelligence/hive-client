@@ -1,24 +1,36 @@
 import { detectHardware, assignTier } from "./hardware.js";
 
 // --- DOM ---
-const modelStatus = document.getElementById("model-status");
 const hubStatus = document.getElementById("hub-status");
+const peerArea = document.getElementById("peer-area");
+const joinBtn = document.getElementById("join-btn");
 const progressBar = document.getElementById("progress-bar");
 const progressFill = progressBar.querySelector(".fill");
 const feed = document.getElementById("feed");
-
-function setModelStatus(text, cls) {
-  modelStatus.textContent = text;
-  modelStatus.className = cls;
-}
+const askInput = document.getElementById("ask-input");
+const askBtn = document.getElementById("ask-btn");
+const answerBox = document.getElementById("answer");
+const answerText = answerBox.querySelector(".answer-text");
 
 function setHubStatus(text, cls) {
   hubStatus.textContent = text;
   hubStatus.className = cls;
 }
 
+function setPeerArea(html) {
+  peerArea.innerHTML = html;
+}
+
 function log(line) {
-  feed.textContent += line + "\n";
+  const span = document.createElement("span");
+  span.textContent = line + "\n";
+  if (peerId && line.includes(peerId)) {
+    span.classList.add("mine");
+    if (line.includes("[judge") && line.includes("picked " + peerId)) {
+      span.classList.add("winner");
+    }
+  }
+  feed.appendChild(span);
   feed.scrollTop = feed.scrollHeight;
 }
 
@@ -39,62 +51,118 @@ const MODEL = "SmolLM2-1.7B-Instruct-q4f16_1-MLC";
 const HUB_URL = "ws://localhost:8080";
 let ws = null;
 let registered = false;
+let worker = null;
 let workerReady = false;
+let joining = false;
 let benchmarkTokS = 0;
 let hardware = null;
 let tier = "worker";
+let waitingForAnswer = false;
+let tasksCompleted = 0;
+let inferring = false;
 
-// --- Web Worker ---
-const worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
-
-worker.onmessage = (e) => {
-  const msg = e.data;
-
-  if (msg.type === "init-progress") {
-    progressBar.style.display = "block";
-    progressFill.style.width = (msg.progress * 100) + "%";
-    setModelStatus(msg.text, "warn");
-    return;
+// --- Tab title ---
+function updateTitle() {
+  if (joining && !workerReady) {
+    document.title = "\u23F3 Hive \u2014 loading model...";
+  } else if (inferring) {
+    document.title = "\u2699\uFE0F Hive \u2014 thinking...";
+  } else if (tasksCompleted > 0) {
+    document.title = "\u2713 Hive \u2014 " + tasksCompleted + " task" + (tasksCompleted === 1 ? "" : "s");
+  } else if (registered) {
+    document.title = "\uD83D\uDC1D Hive \u2014 idle";
+  } else {
+    document.title = "\uD83D\uDC1D Hive";
   }
+}
 
-  if (msg.type === "init-done") {
-    progressBar.style.display = "none";
-    setModelStatus("ready", "ok");
-    workerReady = true;
-    runBenchmark();
-    return;
-  }
+// --- Peer badge ---
+function updateBadge() {
+  setPeerArea(`<span class="badge">\uD83D\uDFE2 ${peerId} | ${benchmarkTokS} tok/s | ${tasksCompleted} task${tasksCompleted === 1 ? "" : "s"}</span>`);
+}
 
-  if (msg.type === "init-error") {
-    setModelStatus("error: " + msg.error, "err");
-    return;
-  }
+// --- Web Worker (lazy) ---
+function initWorker() {
+  worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
 
-  if (msg.type === "generate-done") {
-    if (msg.task_id === "__benchmark__") {
-      benchmarkTokS = msg.tok_s;
-      log(`[local] benchmark: ${msg.tok_s} tok/s`);
-      connectHub();
+  worker.onmessage = (e) => {
+    const msg = e.data;
+
+    if (msg.type === "init-progress") {
+      progressBar.style.display = "block";
+      progressFill.style.width = (msg.progress * 100) + "%";
+      const pct = Math.round(msg.progress * 100);
+      setPeerArea(`<span class="download">Downloading SmolLM2-1.7B... ${pct}%</span>`);
+      updateTitle();
       return;
     }
-    sendResult(msg);
-    return;
-  }
 
-  if (msg.type === "generate-error") {
-    log(`[local] inference error: ${msg.error}`);
+    if (msg.type === "init-done") {
+      progressBar.style.display = "none";
+      workerReady = true;
+      updateTitle();
+      runBenchmark();
+      return;
+    }
+
+    if (msg.type === "init-error") {
+      progressBar.style.display = "none";
+      joining = false;
+      setPeerArea(`<span class="err">error: ${msg.error}</span>`);
+      log(`[local] model load failed: ${msg.error}`);
+      return;
+    }
+
+    if (msg.type === "generate-done") {
+      if (msg.task_id === "__benchmark__") {
+        benchmarkTokS = msg.tok_s;
+        log(`[local] benchmark: ${msg.tok_s} tok/s`);
+        register();
+        return;
+      }
+      inferring = false;
+      tasksCompleted++;
+      updateTitle();
+      updateBadge();
+      sendResult(msg);
+      return;
+    }
+
+    if (msg.type === "generate-error") {
+      inferring = false;
+      updateTitle();
+      log(`[local] inference error: ${msg.error}`);
+      return;
+    }
+  };
+}
+
+// --- Join the swarm ---
+function joinSwarm() {
+  if (joining) return;
+  if (!hardware || !hardware.webgpu) {
+    log("[local] WebGPU not available \u2014 cannot join");
     return;
   }
-};
+  joining = true;
+  joinBtn.disabled = true;
+  log("[local] loading model...");
+  updateTitle();
+  initWorker();
+  worker.postMessage({ type: "init" });
+}
+
+joinBtn.addEventListener("click", joinSwarm);
 
 // --- Benchmark ---
 function runBenchmark() {
   log("[local] running benchmark...");
+  setPeerArea('<span class="download">Running benchmark...</span>');
   worker.postMessage({
     type: "generate",
     task_id: "__benchmark__",
     system: "You are a helpful assistant.",
-    prompt: "What is 2+2?",
+    messages: [{ role: "user", content: "What is 2+2?" }],
     max_tokens: 32,
   });
 }
@@ -115,7 +183,9 @@ function connectHub() {
     reconnectDelay = 1000;
     setHubStatus("connected", "ok");
     log("[local] connected to hub");
-    register();
+    if (workerReady && benchmarkTokS > 0) {
+      register();
+    }
   };
 
   ws.onmessage = (e) => {
@@ -130,6 +200,10 @@ function connectHub() {
       handleTask(msg);
     } else if (msg.type === "log") {
       log(msg.line);
+    } else if (msg.type === "answer") {
+      showAnswer(msg.text);
+    } else if (msg.type === "error") {
+      showAnswer(msg.message || msg.error || "error from hub");
     }
   };
 
@@ -154,6 +228,7 @@ function scheduleReconnect() {
 
 function register() {
   if (!ws || ws.readyState !== WebSocket.OPEN) return;
+  if (registered) return;
   ws.send(JSON.stringify({
     type: "register",
     peer_id: peerId,
@@ -163,6 +238,8 @@ function register() {
   }));
   registered = true;
   log(`[local] registered as ${peerId} (${tier}, ${benchmarkTokS} tok/s)`);
+  updateBadge();
+  updateTitle();
 }
 
 // --- Task handling ---
@@ -172,11 +249,13 @@ function handleTask(task) {
     return;
   }
   log(`[local] received task ${task.task_id}`);
+  inferring = true;
+  updateTitle();
   worker.postMessage({
     type: "generate",
     task_id: task.task_id,
     system: task.system,
-    prompt: task.prompt,
+    messages: task.messages,
     max_tokens: task.max_tokens,
   });
 }
@@ -197,6 +276,41 @@ function sendResult(result) {
   log(`[local] sent result for ${result.task_id} (${result.tokens} tok, ${result.tok_s} tok/s)`);
 }
 
+// --- Ask ---
+function submitQuestion() {
+  const text = askInput.value.trim();
+  if (!text) return;
+  if (!ws || ws.readyState !== WebSocket.OPEN) {
+    log("[local] not connected to hub");
+    return;
+  }
+  ws.send(JSON.stringify({
+    type: "question",
+    text,
+    messages: [{ role: "user", content: text }],
+  }));
+  askInput.value = "";
+  waitingForAnswer = true;
+  askInput.disabled = true;
+  askBtn.disabled = true;
+  answerText.textContent = "waiting...";
+  answerBox.style.display = "block";
+}
+
+function showAnswer(text) {
+  waitingForAnswer = false;
+  askInput.disabled = false;
+  askBtn.disabled = false;
+  answerText.textContent = text;
+  answerBox.style.display = "block";
+  askInput.focus();
+}
+
+askBtn.addEventListener("click", submitQuestion);
+askInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") submitQuestion();
+});
+
 // --- Heartbeat ---
 setInterval(() => {
   if (ws && ws.readyState === WebSocket.OPEN && registered) {
@@ -210,20 +324,19 @@ setInterval(() => {
 
 // --- Init ---
 async function init() {
+  updateTitle();
   log("[local] detecting hardware...");
   hardware = await detectHardware();
   tier = assignTier(hardware);
   log(`[local] ${hardware.cores} cores, ${hardware.memory_gb}GB RAM, gpu: ${hardware.gpu || "none"}, webgpu: ${hardware.webgpu}, tier: ${tier}`);
 
   if (!hardware.webgpu) {
-    setModelStatus("WebGPU not available", "err");
-    log("[local] WebGPU not available — cannot load model");
-    return;
+    joinBtn.disabled = true;
+    joinBtn.title = "WebGPU required";
+    log("[local] WebGPU not available \u2014 spectator only");
   }
 
-  log("[local] loading model...");
-  setModelStatus("loading...", "warn");
-  worker.postMessage({ type: "init" });
+  connectHub();
 }
 
 init();
