@@ -49,8 +49,8 @@ const peerId = getPeerId();
 
 // --- State ---
 const MODEL = "SmolLM2-1.7B-Instruct-q4f16_1-MLC";
-const HUB_PORT = import.meta.env.VITE_HUB_PORT || 8080;
-const HUB_URL = `ws://${window.location.hostname}:${HUB_PORT}`;
+const WS_PROTO = window.location.protocol === "https:" ? "wss" : "ws";
+const HUB_URL = `${WS_PROTO}://${window.location.host}/ws`;
 let ws = null;
 let registered = false;
 let worker = null;
