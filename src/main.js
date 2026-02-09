@@ -210,7 +210,7 @@ function connectHub() {
     } else if (msg.type === "answer") {
       showAnswer(msg.text);
     } else if (msg.type === "error") {
-      showAnswer(msg.message || msg.error || "error from hub");
+      showAnswer(msg.text || msg.message || msg.error || "error from hub");
     }
   };
 
