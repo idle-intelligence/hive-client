@@ -11,6 +11,7 @@ export async function detectHardware() {
       const adapter = await navigator.gpu.requestAdapter();
       if (adapter) {
         profile.webgpu = true;
+        profile.f16 = adapter.features.has("shader-f16");
         const info = await adapter.requestAdapterInfo();
         profile.gpu = `${info.vendor} ${info.description}`.trim();
       }

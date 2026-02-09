@@ -1,7 +1,5 @@
 import { CreateMLCEngine } from "@mlc-ai/web-llm";
 
-const MODEL = "SmolLM2-1.7B-Instruct-q4f16_1-MLC";
-
 let engine = null;
 
 self.onmessage = async (e) => {
@@ -9,7 +7,7 @@ self.onmessage = async (e) => {
 
   if (type === "init") {
     try {
-      engine = await CreateMLCEngine(MODEL, {
+      engine = await CreateMLCEngine(data.model, {
         initProgressCallback: (progress) => {
           self.postMessage({
             type: "init-progress",

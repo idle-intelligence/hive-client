@@ -48,7 +48,7 @@ function getPeerId() {
 const peerId = getPeerId();
 
 // --- State ---
-const MODEL = "SmolLM2-1.7B-Instruct-q4f16_1-MLC";
+let model = "SmolLM2-1.7B-Instruct-q4f16_1-MLC";
 const WS_PROTO = window.location.protocol === "https:" ? "wss" : "ws";
 const HUB_URL = `${WS_PROTO}://${window.location.host}/ws`;
 let ws = null;
@@ -148,10 +148,13 @@ function joinSwarm() {
   }
   joining = true;
   joinBtn.disabled = true;
-  log("[local] loading model...");
+  model = hardware.f16
+    ? "SmolLM2-1.7B-Instruct-q4f16_1-MLC"
+    : "SmolLM2-1.7B-Instruct-q4f32_1-MLC";
+  log(`[local] loading ${model}...`);
   updateTitle();
   initWorker();
-  worker.postMessage({ type: "init" });
+  worker.postMessage({ type: "init", model });
 }
 
 joinBtn.addEventListener("click", joinSwarm);
@@ -235,10 +238,11 @@ function register() {
     type: "register",
     peer_id: peerId,
     tier,
-    model: MODEL,
+    model,
     tok_s: benchmarkTokS,
   }));
   registered = true;
+  localStorage.setItem("hive_was_peer", "1");
   log(`[local] registered as ${peerId} (${tier}, ${benchmarkTokS} tok/s)`);
   updateBadge();
   updateTitle();
@@ -339,6 +343,10 @@ async function init() {
   }
 
   connectHub();
+
+  if (hardware.webgpu && localStorage.getItem("hive_was_peer")) {
+    joinSwarm();
+  }
 }
 
 init();

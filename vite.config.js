@@ -10,5 +10,7 @@ export default defineConfig({
         ws: true,
       },
     },
-  },
-});
+   allowedHosts: [
+     'tunnel.example.invalid'
+   ]
+  }});
