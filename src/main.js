@@ -24,9 +24,11 @@ function setPeerArea(html) {
 function log(line) {
   const span = document.createElement("span");
   span.textContent = line + "\n";
+  const cat = line.match(/\[(\w+)/);
+  if (cat) span.classList.add("log-" + cat[1]);
   if (peerId && line.includes(peerId)) {
     span.classList.add("mine");
-    if (line.includes("[judge") && line.includes("picked " + peerId)) {
+    if (line.includes("[arbiter") && line.includes("picked " + peerId)) {
       span.classList.add("winner");
     }
   }
@@ -58,7 +60,7 @@ let workerReady = false;
 let joining = false;
 let benchmarkTokS = 0;
 let hardware = null;
-let tier = "worker";
+let tier = "drone";
 let waitingForAnswer = false;
 let tasksCompleted = 0;
 let inferring = false;
