@@ -23,8 +23,7 @@ export async function detectHardware() {
   return profile;
 }
 
-export function assignTier(profile) {
-  if (!profile.webgpu) return null;
-  if (profile.cores >= 10 && profile.memory_gb >= 8) return "overlord";
-  return "drone";
+export function extractModelSize(modelId) {
+  const m = modelId.match(/(\d+\.?\d*[BM])/);
+  return m ? m[1] : null;
 }

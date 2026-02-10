@@ -1,4 +1,4 @@
-import { detectHardware, assignTier } from "./hardware.js";
+import { detectHardware, extractModelSize } from "./hardware.js";
 
 // --- DOM ---
 const hubStatus = document.getElementById("hub-status");
@@ -60,10 +60,12 @@ let workerReady = false;
 let joining = false;
 let benchmarkTokS = 0;
 let hardware = null;
-let tier = "drone";
 let waitingForAnswer = false;
 let tasksCompleted = 0;
 let inferring = false;
+let taggerWorker = null;
+let taggerReady = false;
+let pendingClassify = null;
 
 // --- Tab title ---
 function updateTitle() {
@@ -161,6 +163,43 @@ function joinSwarm() {
 
 joinBtn.addEventListener("click", joinSwarm);
 
+// --- Tagger (SmolLM2-360M for question classification) ---
+function initTagger() {
+  taggerWorker = new Worker(new URL("./tagger-worker.js", import.meta.url), { type: "module" });
+  taggerWorker.onmessage = (e) => {
+    if (e.data.type === "init-done") {
+      taggerReady = true;
+      log("[local] tagger ready");
+    }
+    if (e.data.type === "init-error") {
+      log(`[local] tagger failed: ${e.data.error}`);
+    }
+    if (e.data.type === "classify-result") {
+      const { route, tokens, inference_ms } = e.data;
+      pendingClassify?.resolve({ route, tokens, inference_ms });
+      pendingClassify = null;
+    }
+  };
+  taggerWorker.postMessage({ type: "init", model: "SmolLM2-360M-Instruct-q4f16_1-MLC" });
+}
+
+function classifyQuestion(text) {
+  return new Promise((resolve) => {
+    const timeout = setTimeout(() => {
+      pendingClassify = null;
+      resolve(undefined); // tagger too slow, skip
+    }, 2000);
+
+    pendingClassify = {
+      resolve: (result) => {
+        clearTimeout(timeout);
+        resolve(result);
+      }
+    };
+    taggerWorker.postMessage({ type: "classify", text, id: Date.now() });
+  });
+}
+
 // --- Benchmark ---
 function runBenchmark() {
   log("[local] running benchmark...");
@@ -239,13 +278,13 @@ function register() {
   ws.send(JSON.stringify({
     type: "register",
     peer_id: peerId,
-    tier,
     model,
+    model_size: extractModelSize(model),
     tok_s: benchmarkTokS,
   }));
   registered = true;
   localStorage.setItem("hive_was_peer", "1");
-  log(`[local] registered as ${peerId} (${tier}, ${benchmarkTokS} tok/s)`);
+  log(`[local] registered as ${peerId} (${extractModelSize(model)}, ${benchmarkTokS} tok/s)`);
   updateBadge();
   updateTitle();
 }
@@ -285,24 +324,38 @@ function sendResult(result) {
 }
 
 // --- Ask ---
-function submitQuestion() {
+async function submitQuestion() {
   const text = askInput.value.trim();
   if (!text) return;
   if (!ws || ws.readyState !== WebSocket.OPEN) {
     log("[local] not connected to hub");
     return;
   }
-  ws.send(JSON.stringify({
-    type: "question",
-    text,
-    messages: [{ role: "user", content: text }],
-  }));
+
   askInput.value = "";
   waitingForAnswer = true;
   askInput.disabled = true;
   askBtn.disabled = true;
   answerText.textContent = "waiting...";
   answerBox.style.display = "block";
+
+  let tag = undefined;
+  if (taggerReady) {
+    tag = await classifyQuestion(text);
+  }
+
+  const msg = {
+    type: "question",
+    text,
+    messages: [{ role: "user", content: text }],
+  };
+  if (tag) {
+    msg.route = tag.route;
+    msg.tagger_ms = tag.inference_ms;
+    msg.tagger_tokens = tag.tokens;
+  }
+
+  ws.send(JSON.stringify(msg));
 }
 
 function showAnswer(text) {
@@ -335,14 +388,17 @@ async function init() {
   updateTitle();
   log("[local] detecting hardware...");
   hardware = await detectHardware();
-  tier = assignTier(hardware);
-  peerId = (tier || "observer") + "_" + peerSuffix;
-  log(`[local] ${hardware.cores} cores, ${hardware.memory_gb}GB RAM, gpu: ${hardware.gpu || "none"}, webgpu: ${hardware.webgpu}, tier: ${tier}`);
+  peerId = (hardware.webgpu ? "drone" : "observer") + "_" + peerSuffix;
+  log(`[local] ${hardware.cores} cores, ${hardware.memory_gb}GB RAM, gpu: ${hardware.gpu || "none"}, webgpu: ${hardware.webgpu}`);
 
   if (!hardware.webgpu) {
     joinBtn.disabled = true;
     joinBtn.title = "WebGPU required";
     log("[local] WebGPU not available \u2014 observer only");
+  }
+
+  if (hardware.webgpu && hardware.f16) {
+    initTagger();
   }
 
   connectHub();
