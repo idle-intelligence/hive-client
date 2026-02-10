@@ -111,6 +111,19 @@
     }
     #ask button:hover { background: #2a2a2a; color: #ccc; }
     #ask button:disabled { opacity: 0.5; cursor: default; }
+    #ask .new-conv {
+      background: #181818;
+      border: 1px solid #2a2a2a;
+      color: #666;
+      padding: 8px 12px;
+      font-size: 13px;
+    }
+    #ask .new-conv:hover { background: #202020; color: #888; }
+    #conv-indicator {
+      color: #666;
+      font-size: 13px;
+      margin-left: 4px;
+    }
     #answer {
       flex-shrink: 0;
       margin-top: 8px;
@@ -131,6 +144,7 @@
     <span class="label">hive:</span> <span id="hub-status" class="value">disconnected</span>
     &nbsp;|&nbsp;
     <span id="peer-area"><button id="join-btn">Join the Swarm</button></span>
+    <span id="conv-indicator"></span>
   </div>
   <div id="progress-bar"><div class="fill"></div></div>
   <pre id="feed"></pre>
@@ -138,6 +152,7 @@
   <div id="ask">
     <input id="ask-input" type="text" placeholder="ask the swarm..." maxlength="1000" />
     <button id="ask-btn">ask</button>
+    <button id="new-conv-btn" class="new-conv">new</button>
   </div>
   <script type="module" src="/src/main.js"></script>
 </body>

@@ -9,6 +9,8 @@ const progressFill = progressBar.querySelector(".fill");
 const feed = document.getElementById("feed");
 const askInput = document.getElementById("ask-input");
 const askBtn = document.getElementById("ask-btn");
+const newConvBtn = document.getElementById("new-conv-btn");
+const convIndicator = document.getElementById("conv-indicator");
 const answerBox = document.getElementById("answer");
 const answerText = answerBox.querySelector(".answer-text");
 
@@ -19,6 +21,15 @@ function setHubStatus(text, cls) {
 
 function setPeerArea(html) {
   peerArea.innerHTML = html;
+}
+
+function updateConvIndicator() {
+  const turnCount = Math.floor(messages.length / 2);
+  if (turnCount === 0) {
+    convIndicator.textContent = "";
+  } else {
+    convIndicator.textContent = ` | ${turnCount} turn${turnCount === 1 ? "" : "s"}`;
+  }
 }
 
 function log(line) {
@@ -58,7 +69,7 @@ let registered = false;
 let worker = null;
 let workerReady = false;
 let joining = false;
-let benchmarkTokS = 0;
+let tokS = 0;
 let hardware = null;
 let waitingForAnswer = false;
 let tasksCompleted = 0;
@@ -66,6 +77,7 @@ let inferring = false;
 let taggerWorker = null;
 let taggerReady = false;
 let pendingClassify = null;
+let messages = [];
 
 // --- Tab title ---
 function updateTitle() {
@@ -84,7 +96,8 @@ function updateTitle() {
 
 // --- Peer badge ---
 function updateBadge() {
-  setPeerArea(`<span class="badge">\uD83D\uDFE2 ${peerId} | ${benchmarkTokS} tok/s | ${tasksCompleted} task${tasksCompleted === 1 ? "" : "s"}</span>`);
+  const speed = tokS ? `${tokS} tok/s` : "benchmarking...";
+  setPeerArea(`<span class="badge">\uD83D\uDFE2 ${peerId} | ${speed} | ${tasksCompleted} task${tasksCompleted === 1 ? "" : "s"}</span>`);
 }
 
 // --- Web Worker (lazy) ---
@@ -107,7 +120,7 @@ function initWorker() {
       progressBar.style.display = "none";
       workerReady = true;
       updateTitle();
-      runBenchmark();
+      register();
       return;
     }
 
@@ -120,13 +133,8 @@ function initWorker() {
     }
 
     if (msg.type === "generate-done") {
-      if (msg.task_id === "__benchmark__") {
-        benchmarkTokS = msg.tok_s;
-        log(`[local] benchmark: ${msg.tok_s} tok/s`);
-        register();
-        return;
-      }
       inferring = false;
+      if (!tokS) tokS = msg.tok_s;
       tasksCompleted++;
       updateTitle();
       updateBadge();
@@ -200,19 +208,6 @@ function classifyQuestion(text) {
   });
 }
 
-// --- Benchmark ---
-function runBenchmark() {
-  log("[local] running benchmark...");
-  setPeerArea('<span class="download">Running benchmark...</span>');
-  worker.postMessage({
-    type: "generate",
-    task_id: "__benchmark__",
-    system: "You are a helpful assistant.",
-    messages: [{ role: "user", content: "What is 2+2?" }],
-    max_tokens: 32,
-  });
-}
-
 // --- WebSocket ---
 let reconnectDelay = 1000;
 const MAX_RECONNECT_DELAY = 30000;
@@ -229,7 +224,7 @@ function connectHub() {
     reconnectDelay = 1000;
     setHubStatus("connected", "ok");
     log("[local] connected to hub");
-    if (workerReady && benchmarkTokS > 0) {
+    if (workerReady) {
       register();
     }
   };
@@ -280,11 +275,10 @@ function register() {
     peer_id: peerId,
     model,
     model_size: extractModelSize(model),
-    tok_s: benchmarkTokS,
   }));
   registered = true;
   localStorage.setItem("hive_was_peer", "1");
-  log(`[local] registered as ${peerId} (${extractModelSize(model)}, ${benchmarkTokS} tok/s)`);
+  log(`[local] registered as ${peerId} (${extractModelSize(model)})`);
   updateBadge();
   updateTitle();
 }
@@ -339,6 +333,10 @@ async function submitQuestion() {
   answerText.textContent = "waiting...";
   answerBox.style.display = "block";
 
+  // Append user message to conversation history
+  messages.push({ role: "user", content: text });
+  updateConvIndicator();
+
   let tag = undefined;
   if (taggerReady) {
     tag = await classifyQuestion(text);
@@ -347,7 +345,7 @@ async function submitQuestion() {
   const msg = {
     type: "question",
     text,
-    messages: [{ role: "user", content: text }],
+    messages: [...messages], // Send full conversation history
   };
   if (tag) {
     msg.route = tag.route;
@@ -364,12 +362,24 @@ function showAnswer(text) {
   askBtn.disabled = false;
   answerText.textContent = text;
   answerBox.style.display = "block";
+
+  // Append assistant message to conversation history
+  messages.push({ role: "assistant", content: text });
+  updateConvIndicator();
+
   askInput.focus();
 }
 
 askBtn.addEventListener("click", submitQuestion);
 askInput.addEventListener("keydown", (e) => {
   if (e.key === "Enter") submitQuestion();
+});
+
+newConvBtn.addEventListener("click", () => {
+  messages = [];
+  updateConvIndicator();
+  answerBox.style.display = "none";
+  log("[local] started new conversation");
 });
 
 // --- Heartbeat ---
