@@ -34,6 +34,7 @@ self.onmessage = async (e) => {
     }
 
     try {
+      await engine.resetChat();
       const start = performance.now();
       const reply = await engine.chat.completions.create({
         messages: [
