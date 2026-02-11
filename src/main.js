@@ -11,8 +11,8 @@ const askInput = document.getElementById("ask-input");
 const askBtn = document.getElementById("ask-btn");
 const newConvBtn = document.getElementById("new-conv-btn");
 const convIndicator = document.getElementById("conv-indicator");
-const answerBox = document.getElementById("answer");
-const answerText = answerBox.querySelector(".answer-text");
+const responseBox = document.getElementById("response");
+const responseText = responseBox.querySelector(".response-text");
 
 function setHubStatus(text, cls) {
   hubStatus.textContent = text;
@@ -71,7 +71,7 @@ let workerReady = false;
 let joining = false;
 let tokS = 0;
 let hardware = null;
-let waitingForAnswer = false;
+let waitingForResponse = false;
 let tasksCompleted = 0;
 let inferring = false;
 let taggerWorker = null;
@@ -171,27 +171,28 @@ function joinSwarm() {
 
 joinBtn.addEventListener("click", joinSwarm);
 
-// --- Tagger (SmolLM2-360M for question classification) ---
+// --- Tagger (SmolLM2-360M for message classification) ---
 function initTagger() {
   taggerWorker = new Worker(new URL("./tagger-worker.js", import.meta.url), { type: "module" });
   taggerWorker.onmessage = (e) => {
     if (e.data.type === "init-done") {
       taggerReady = true;
+      console.log("[tagger] ready");
       log("[local] tagger ready");
     }
     if (e.data.type === "init-error") {
       log(`[local] tagger failed: ${e.data.error}`);
     }
     if (e.data.type === "classify-result") {
-      const { route, tokens, inference_ms } = e.data;
-      pendingClassify?.resolve({ route, tokens, inference_ms });
+      const { route, tokens, inference_ms, raw } = e.data;
+      pendingClassify?.resolve({ route, tokens, inference_ms, raw });
       pendingClassify = null;
     }
   };
   taggerWorker.postMessage({ type: "init", model: "SmolLM2-360M-Instruct-q4f16_1-MLC" });
 }
 
-function classifyQuestion(text) {
+function classifyMessage(text) {
   return new Promise((resolve) => {
     const timeout = setTimeout(() => {
       pendingClassify = null;
@@ -241,10 +242,10 @@ function connectHub() {
       handleTask(msg);
     } else if (msg.type === "log") {
       log(msg.line);
-    } else if (msg.type === "answer") {
-      showAnswer(msg.text);
+    } else if (msg.type === "response") {
+      showResponse(msg.text);
     } else if (msg.type === "error") {
-      showAnswer(msg.text || msg.message || msg.error || "error from hub");
+      showResponse(msg.text || msg.message || msg.error || "error from hub");
     }
   };
 
@@ -318,7 +319,7 @@ function sendResult(result) {
 }
 
 // --- Ask ---
-async function submitQuestion() {
+async function submitMessage() {
   const text = askInput.value.trim();
   if (!text) return;
   if (!ws || ws.readyState !== WebSocket.OPEN) {
@@ -327,11 +328,11 @@ async function submitQuestion() {
   }
 
   askInput.value = "";
-  waitingForAnswer = true;
+  waitingForResponse = true;
   askInput.disabled = true;
   askBtn.disabled = true;
-  answerText.textContent = "waiting...";
-  answerBox.style.display = "block";
+  responseText.textContent = "waiting...";
+  responseBox.style.display = "block";
 
   // Append user message to conversation history
   messages.push({ role: "user", content: text });
@@ -339,11 +340,14 @@ async function submitQuestion() {
 
   let tag = undefined;
   if (taggerReady) {
-    tag = await classifyQuestion(text);
+    tag = await classifyMessage(text);
+    console.log("[tagger]", tag ? `route=${tag.route} (${tag.tokens} tok, ${tag.inference_ms}ms, raw="${tag.raw}")` : "timeout");
+  } else {
+    console.log("[tagger] not ready, skipping classification");
   }
 
   const msg = {
-    type: "question",
+    type: "message",
     text,
     messages: [...messages], // Send full conversation history
   };
@@ -353,15 +357,16 @@ async function submitQuestion() {
     msg.tagger_tokens = tag.tokens;
   }
 
+  console.log("[message]", msg.route ? `route=${msg.route}` : "no route", `(${messages.length} turns)`);
   ws.send(JSON.stringify(msg));
 }
 
-function showAnswer(text) {
-  waitingForAnswer = false;
+function showResponse(text) {
+  waitingForResponse = false;
   askInput.disabled = false;
   askBtn.disabled = false;
-  answerText.textContent = text;
-  answerBox.style.display = "block";
+  responseText.textContent = text;
+  responseBox.style.display = "block";
 
   // Append assistant message to conversation history
   messages.push({ role: "assistant", content: text });
@@ -370,15 +375,15 @@ function showAnswer(text) {
   askInput.focus();
 }
 
-askBtn.addEventListener("click", submitQuestion);
+askBtn.addEventListener("click", submitMessage);
 askInput.addEventListener("keydown", (e) => {
-  if (e.key === "Enter") submitQuestion();
+  if (e.key === "Enter") submitMessage();
 });
 
 newConvBtn.addEventListener("click", () => {
   messages = [];
   updateConvIndicator();
-  answerBox.style.display = "none";
+  responseBox.style.display = "none";
   log("[local] started new conversation");
 });
 
@@ -408,7 +413,10 @@ async function init() {
   }
 
   if (hardware.webgpu && hardware.f16) {
+    console.log("[tagger] initializing (f16 available)");
     initTagger();
+  } else {
+    console.log(`[tagger] skipped: webgpu=${hardware.webgpu}, f16=${hardware.f16}`);
   }
 
   connectHub();
