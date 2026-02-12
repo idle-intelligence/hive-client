@@ -1,4 +1,5 @@
 import { detectHardware, extractModelSize } from "./hardware.js";
+import { createClassifier } from "./classifier.js";
 
 // --- DOM ---
 const hubStatus = document.getElementById("hub-status");
@@ -74,9 +75,8 @@ let hardware = null;
 let waitingForResponse = false;
 let tasksCompleted = 0;
 let inferring = false;
-let taggerWorker = null;
-let taggerReady = false;
-let pendingClassify = null;
+let classifier = null;
+let classifierReady = false;
 let messages = [];
 
 // --- Tab title ---
@@ -171,42 +171,26 @@ function joinSwarm() {
 
 joinBtn.addEventListener("click", joinSwarm);
 
-// --- Tagger (SmolLM2-360M for message classification) ---
-function initTagger() {
-  taggerWorker = new Worker(new URL("./tagger-worker.js", import.meta.url), { type: "module" });
-  taggerWorker.onmessage = (e) => {
-    if (e.data.type === "init-done") {
-      taggerReady = true;
-      console.log("[tagger] ready");
-      log("[local] tagger ready");
+// --- Classifier (Candle/WASM BERT for message classification) ---
+async function initClassifier() {
+  console.log("[classifier] initializing");
+  classifier = createClassifier();
+  try {
+    await classifier.ready;
+    classifierReady = true;
+    // Warmup: trigger WASM JIT compilation so first real classify is fast
+    const warmup = await classifier.classify("warmup", 10000);
+    if (warmup) {
+      console.log("[classifier] ready", `warmup: ${warmup.inference_ms}ms`);
+      log(`[local] classifier ready (${warmup.inference_ms}ms warmup)`);
+    } else {
+      console.log("[classifier] ready (warmup timed out)");
+      log("[local] classifier ready (warmup slow)");
     }
-    if (e.data.type === "init-error") {
-      log(`[local] tagger failed: ${e.data.error}`);
-    }
-    if (e.data.type === "classify-result") {
-      const { route, tokens, inference_ms, raw } = e.data;
-      pendingClassify?.resolve({ route, tokens, inference_ms, raw });
-      pendingClassify = null;
-    }
-  };
-  taggerWorker.postMessage({ type: "init", model: "SmolLM2-360M-Instruct-q4f16_1-MLC" });
-}
-
-function classifyMessage(text) {
-  return new Promise((resolve) => {
-    const timeout = setTimeout(() => {
-      pendingClassify = null;
-      resolve(undefined); // tagger too slow, skip
-    }, 2000);
-
-    pendingClassify = {
-      resolve: (result) => {
-        clearTimeout(timeout);
-        resolve(result);
-      }
-    };
-    taggerWorker.postMessage({ type: "classify", text, id: Date.now() });
-  });
+  } catch (err) {
+    console.error("[classifier] failed:", err);
+    log(`[local] classifier failed: ${err.message}`);
+  }
 }
 
 // --- WebSocket ---
@@ -338,12 +322,44 @@ async function submitMessage() {
   messages.push({ role: "user", content: text });
   updateConvIndicator();
 
-  let tag = undefined;
-  if (taggerReady) {
-    tag = await classifyMessage(text);
-    console.log("[tagger]", tag ? `route=${tag.route} (${tag.tokens} tok, ${tag.inference_ms}ms, raw="${tag.raw}")` : "timeout");
+  // Classify message
+  let route = undefined;
+  let classifyResult = null;
+  const MIN_SCORE = 0.6;
+
+  if (classifierReady) {
+    classifyResult = await classifier.classify(text);
+    if (classifyResult) {
+      const { label, score, inference_ms } = classifyResult;
+      console.log("[classifier]", `label=${label} score=${score.toFixed(3)} (${inference_ms}ms)`);
+      log(`[classifier] "${text}" → ${label} (${(score * 100).toFixed(0)}%, ${inference_ms}ms)`);
+
+      // Use label if score above threshold
+      if (score >= MIN_SCORE) {
+        route = label;
+      } else {
+        console.log("[classifier]", `score below threshold (${MIN_SCORE}), defaulting to other`);
+        log(`[classifier] "${text}" → ${label} (${(score * 100).toFixed(0)}%, below threshold, defaulting to other)`);
+        route = "other";
+      }
+    } else {
+      console.log("[classifier] timeout");
+      log("[classifier] timeout, skipping classification");
+    }
   } else {
-    console.log("[tagger] not ready, skipping classification");
+    console.log("[classifier] not ready, skipping classification");
+  }
+
+  // Observer gating: if not joined and trying to access swarm, show join prompt
+  if (!registered && route === "swarm") {
+    log("[local] swarm query blocked — join the swarm to ask about the swarm");
+    waitingForResponse = false;
+    askInput.disabled = false;
+    askBtn.disabled = false;
+    responseText.textContent = "Join the swarm to know the swarm.";
+    responseBox.style.display = "block";
+    askInput.focus();
+    return;
   }
 
   const msg = {
@@ -351,10 +367,12 @@ async function submitMessage() {
     text,
     messages: [...messages], // Send full conversation history
   };
-  if (tag) {
-    msg.route = tag.route;
-    msg.tagger_ms = tag.inference_ms;
-    msg.tagger_tokens = tag.tokens;
+  if (route) {
+    msg.route = route;
+  }
+  if (classifyResult) {
+    msg.classifier_ms = classifyResult.inference_ms;
+    msg.classifier_score = classifyResult.score;
   }
 
   console.log("[message]", msg.route ? `route=${msg.route}` : "no route", `(${messages.length} turns)`);
@@ -412,12 +430,8 @@ async function init() {
     log("[local] WebGPU not available \u2014 observer only");
   }
 
-  if (hardware.webgpu && hardware.f16) {
-    console.log("[tagger] initializing (f16 available)");
-    initTagger();
-  } else {
-    console.log(`[tagger] skipped: webgpu=${hardware.webgpu}, f16=${hardware.f16}`);
-  }
+  // Initialize classifier (CPU/WASM, no WebGPU required)
+  initClassifier();
 
   connectHub();
 
