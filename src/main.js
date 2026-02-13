@@ -189,9 +189,19 @@ joinBtn.addEventListener("click", joinSwarm);
 async function initClassifier() {
   console.log("[classifier] initializing");
   classifier = createClassifier();
+  classifier.onProgress = (msg) => {
+    progressBar.style.display = "block";
+    progressFill.style.width = (msg.progress * 100) + "%";
+    const pct = Math.round(msg.progress * 100);
+    setPeerArea(`<span class="download">${msg.text || "Loading classifier..."} ${pct}%</span>`);
+  };
   try {
     await classifier.ready;
     classifierReady = true;
+    // Hide progress bar after download+init
+    if (!hardware?.webgpu || workerReady) {
+      progressBar.style.display = "none";
+    }
     // Warmup: trigger WASM JIT compilation so first real classify is fast
     const warmup = await classifier.classify("warmup", 10000);
     if (warmup) {

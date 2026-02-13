@@ -28,17 +28,43 @@ self.onmessage = async (e) => {
       console.log(`[classifier-worker] Config URL: ${configUrl}`);
       console.log(`[classifier-worker] Tokenizer URL: ${tokenizerUrl}`);
 
-      const modelPromise = fetch(modelUrl)
-        .then(r => {
-          console.log(`[classifier-worker] Model fetch response: status=${r.status}, ok=${r.ok}`);
-          if (!r.ok) throw new Error(`Model fetch failed: ${r.status}`);
-          return r.arrayBuffer();
-        })
-        .then(b => {
+      const modelPromise = (async () => {
+        const r = await fetch(modelUrl);
+        console.log(`[classifier-worker] Model fetch response: status=${r.status}, ok=${r.ok}`);
+        if (!r.ok) throw new Error(`Model fetch failed: ${r.status}`);
+        const contentLength = parseInt(r.headers.get('content-length') || '0');
+        if (contentLength > 0 && r.body) {
+          // Stream download with progress
+          const reader = r.body.getReader();
+          let received = 0;
+          const chunks = [];
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            chunks.push(value);
+            received += value.length;
+            self.postMessage({
+              type: 'init-progress',
+              progress: received / contentLength,
+              text: `Downloading classifier... ${Math.round(received / 1024 / 1024)}MB / ${Math.round(contentLength / 1024 / 1024)}MB`,
+            });
+          }
+          const bytes = new Uint8Array(received);
+          let offset = 0;
+          for (const chunk of chunks) {
+            bytes.set(chunk, offset);
+            offset += chunk.length;
+          }
+          console.log(`[classifier-worker] Model loaded: ${bytes.length} bytes (${(bytes.length / 1024 / 1024).toFixed(2)} MB)`);
+          return bytes;
+        } else {
+          // Fallback: no content-length or no body stream
+          const b = await r.arrayBuffer();
           const bytes = new Uint8Array(b);
           console.log(`[classifier-worker] Model loaded: ${bytes.length} bytes (${(bytes.length / 1024 / 1024).toFixed(2)} MB)`);
           return bytes;
-        });
+        }
+      })();
 
       const configPromise = fetch(configUrl)
         .then(r => {

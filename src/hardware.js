@@ -14,6 +14,7 @@ export async function detectHardware() {
         profile.f16 = adapter.features.has("shader-f16");
         const info = await adapter.requestAdapterInfo();
         profile.gpu = `${info.vendor} ${info.description}`.trim();
+        profile.gpu_memory_mb = Math.round(adapter.limits.maxBufferSize / (1024 * 1024));
       }
     } catch (_) {
       // WebGPU not available
