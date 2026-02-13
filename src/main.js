@@ -81,8 +81,10 @@ let messages = [];
 
 // --- Tab title ---
 function updateTitle() {
-  if (joining && !workerReady) {
+  if (joining && hardware?.webgpu && !workerReady) {
     document.title = "\u23F3 Hive \u2014 loading model...";
+  } else if (joining && !classifierReady) {
+    document.title = "\u23F3 Hive \u2014 loading classifier...";
   } else if (inferring) {
     document.title = "\u2699\uFE0F Hive \u2014 thinking...";
   } else if (tasksCompleted > 0) {
@@ -96,8 +98,13 @@ function updateTitle() {
 
 // --- Peer badge ---
 function updateBadge() {
-  const speed = tokS ? `${tokS} tok/s` : "benchmarking...";
-  setPeerArea(`<span class="badge">\uD83D\uDFE2 ${peerId} | ${speed} | ${tasksCompleted} task${tasksCompleted === 1 ? "" : "s"}</span>`);
+  const hasGpu = hardware && hardware.webgpu;
+  if (hasGpu) {
+    const speed = tokS ? `${tokS} tok/s` : "benchmarking...";
+    setPeerArea(`<span class="badge">\uD83D\uDFE2 ${peerId} | ${speed} | ${tasksCompleted} task${tasksCompleted === 1 ? "" : "s"}</span>`);
+  } else {
+    setPeerArea(`<span class="badge">\uD83D\uDFE2 ${peerId} | classifier | ${tasksCompleted} task${tasksCompleted === 1 ? "" : "s"}</span>`);
+  }
 }
 
 // --- Web Worker (lazy) ---
@@ -154,19 +161,26 @@ function initWorker() {
 // --- Join the swarm ---
 function joinSwarm() {
   if (joining) return;
-  if (!hardware || !hardware.webgpu) {
-    log("[local] WebGPU not available \u2014 cannot join");
-    return;
-  }
   joining = true;
   joinBtn.disabled = true;
-  model = hardware.f16
-    ? "SmolLM2-1.7B-Instruct-q4f16_1-MLC"
-    : "SmolLM2-1.7B-Instruct-q4f32_1-MLC";
-  log(`[local] loading ${model}...`);
-  updateTitle();
-  initWorker();
-  worker.postMessage({ type: "init", model });
+
+  // Start classifier (both paths need it)
+  initClassifier();
+
+  if (hardware && hardware.webgpu) {
+    // Full drone: classifier + LLM in parallel
+    model = hardware.f16
+      ? "SmolLM2-1.7B-Instruct-q4f16_1-MLC"
+      : "SmolLM2-1.7B-Instruct-q4f32_1-MLC";
+    log(`[local] loading ${model} + classifier...`);
+    updateTitle();
+    initWorker();
+    worker.postMessage({ type: "init", model });
+  } else {
+    // Tagger-only: classifier only
+    log("[local] loading classifier...");
+    updateTitle();
+  }
 }
 
 joinBtn.addEventListener("click", joinSwarm);
@@ -187,6 +201,7 @@ async function initClassifier() {
       console.log("[classifier] ready (warmup timed out)");
       log("[local] classifier ready (warmup slow)");
     }
+    register(); // Try to register (will check if all conditions met)
   } catch (err) {
     console.error("[classifier] failed:", err);
     log(`[local] classifier failed: ${err.message}`);
@@ -209,8 +224,8 @@ function connectHub() {
     reconnectDelay = 1000;
     setHubStatus("connected", "ok");
     log("[local] connected to hub");
-    if (workerReady) {
-      register();
+    if (joining) {
+      register(); // Will check classifierReady + workerReady as needed
     }
   };
 
@@ -255,15 +270,28 @@ function scheduleReconnect() {
 function register() {
   if (!ws || ws.readyState !== WebSocket.OPEN) return;
   if (registered) return;
+  if (!classifierReady) return;
+
+  const hasGpu = hardware && hardware.webgpu;
+  if (hasGpu && !workerReady) return;
+
+  // Switch from observer to drone on first registration
+  peerId = "drone_" + peerSuffix;
+
+  const capabilities = hasGpu ? ["tagger", "answerer"] : ["tagger"];
+  const regModel = hasGpu ? model : "bert-classifier-v3";
+  const regModelSize = hasGpu ? extractModelSize(model) : "4M";
+
   ws.send(JSON.stringify({
     type: "register",
     peer_id: peerId,
-    model,
-    model_size: extractModelSize(model),
+    model: regModel,
+    model_size: regModelSize,
+    capabilities,
   }));
   registered = true;
   localStorage.setItem("hive_was_peer", "1");
-  log(`[local] registered as ${peerId} (${extractModelSize(model)})`);
+  log(`[local] registered as ${peerId} (${capabilities.join(", ")})`);
   updateBadge();
   updateTitle();
 }
@@ -421,21 +449,16 @@ async function init() {
   updateTitle();
   log("[local] detecting hardware...");
   hardware = await detectHardware();
-  peerId = (hardware.webgpu ? "drone" : "observer") + "_" + peerSuffix;
+  peerId = "observer_" + peerSuffix;
   log(`[local] ${hardware.cores} cores, ${hardware.memory_gb}GB RAM, gpu: ${hardware.gpu || "none"}, webgpu: ${hardware.webgpu}`);
 
   if (!hardware.webgpu) {
-    joinBtn.disabled = true;
-    joinBtn.title = "WebGPU required";
-    log("[local] WebGPU not available \u2014 observer only");
+    log("[local] no WebGPU \u2014 can join as tagger");
   }
-
-  // Initialize classifier (CPU/WASM, no WebGPU required)
-  initClassifier();
 
   connectHub();
 
-  if (hardware.webgpu && localStorage.getItem("hive_was_peer")) {
+  if (localStorage.getItem("hive_was_peer")) {
     joinSwarm();
   }
 }
