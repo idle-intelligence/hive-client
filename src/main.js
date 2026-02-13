@@ -298,6 +298,11 @@ function register() {
 
 // --- Task handling ---
 function handleTask(task) {
+  if (task.task_type === 'classify') {
+    handleClassifyTask(task);
+    return;
+  }
+  // Inference tasks (answer, arbiter, time, etc.)
   if (!workerReady) {
     log(`[local] received task ${task.task_id} but model not ready, ignoring`);
     return;
@@ -312,6 +317,31 @@ function handleTask(task) {
     messages: task.messages,
     max_tokens: task.max_tokens,
   });
+}
+
+async function handleClassifyTask(task) {
+  if (!classifierReady) {
+    log(`[local] received classify task ${task.task_id} but classifier not ready, ignoring`);
+    return;
+  }
+  log(`[local] classify task ${task.task_id}`);
+  const text = task.text;
+  const result = await classifier.classify(text);
+  if (!result) {
+    log(`[local] classify ${task.task_id} failed (timeout or error)`);
+    return;
+  }
+  tasksCompleted++;
+  updateBadge();
+  ws.send(JSON.stringify({
+    type: 'result',
+    task_id: task.task_id,
+    text: JSON.stringify(result),
+    tokens: 0,
+    tok_s: 0,
+    inference_ms: result.inference_ms || 0,
+  }));
+  log(`[local] classify ${task.task_id} → ${result.label} (${(result.score * 100).toFixed(0)}%, ${result.inference_ms}ms)`);
 }
 
 function sendResult(result) {
