@@ -135,6 +135,7 @@ function initWorker() {
     if (msg.type === "init-error") {
       progressBar.style.display = "none";
       joining = false;
+      joinBtn.disabled = false;
       setPeerArea(`<span class="err">error: ${msg.error}</span>`);
       log(`[local] model load failed: ${msg.error}`);
       return;
@@ -224,14 +225,15 @@ async function initClassifier() {
 // --- WebSocket ---
 let reconnectDelay = 1000;
 const MAX_RECONNECT_DELAY = 30000;
+let heartbeatInterval = null;
 
 function connectHub() {
   if (ws && (ws.readyState === WebSocket.CONNECTING || ws.readyState === WebSocket.OPEN)) {
     return;
   }
 
+  ws = new WebSocket(HUB_URL);  // Assign immediately to prevent concurrent connectHub() calls
   setHubStatus("connecting...", "warn");
-  ws = new WebSocket(HUB_URL);
 
   ws.onopen = () => {
     reconnectDelay = 1000;
@@ -263,6 +265,13 @@ function connectHub() {
 
   ws.onclose = () => {
     registered = false;
+    waitingForResponse = false;
+    askInput.disabled = false;
+    askBtn.disabled = false;
+    if (heartbeatInterval !== null) {
+      clearInterval(heartbeatInterval);
+      heartbeatInterval = null;
+    }
     setHubStatus("disconnected", "err");
     scheduleReconnect();
   };
@@ -283,22 +292,35 @@ function scheduleReconnect() {
 function register() {
   if (!ws || ws.readyState !== WebSocket.OPEN) return;
   if (registered) return;
+  registered = true;  // Set immediately to prevent re-entry
 
   const hasGpu = hardware && hardware.webgpu;
 
   // Wait for all expected capabilities to resolve
   if (hasGpu) {
-    if (!workerReady) return;                              // Must have LLM
-    if (!classifierReady && !classifierFailed) return;     // Wait for classifier to resolve
+    if (!workerReady) {
+      registered = false;  // Reset if not ready
+      return;
+    }
+    if (!classifierReady && !classifierFailed) {
+      registered = false;  // Reset if not ready
+      return;
+    }
   } else {
-    if (!classifierReady) return;                          // Tagger-only needs classifier
+    if (!classifierReady) {
+      registered = false;  // Reset if not ready
+      return;
+    }
   }
 
   // Build capabilities from what's actually ready
   const capabilities = [];
   if (classifierReady) capabilities.push("tagger");
   if (hasGpu && workerReady) capabilities.push("answerer");
-  if (capabilities.length === 0) return;
+  if (capabilities.length === 0) {
+    registered = false;  // Reset if no capabilities
+    return;
+  }
 
   // Switch from observer to drone on first registration
   peerId = "drone_" + peerSuffix;
@@ -313,7 +335,6 @@ function register() {
     model_size: regModelSize,
     capabilities,
   }));
-  registered = true;
   localStorage.setItem("hive_was_peer", "1");
   log(`[local] registered as ${peerId} (${capabilities.join(", ")})`);
   updateBadge();
@@ -386,8 +407,16 @@ function sendResult(result) {
 
 // --- Ask ---
 async function submitMessage() {
-  const text = askInput.value.trim();
+  let text = askInput.value.trim();
   if (!text) return;
+
+  // Enforce protocol limit: max 1000 characters
+  const MAX_MESSAGE_LENGTH = 1000;
+  if (text.length > MAX_MESSAGE_LENGTH) {
+    text = text.substring(0, MAX_MESSAGE_LENGTH);
+    log(`[local] message truncated to ${MAX_MESSAGE_LENGTH} chars`);
+  }
+
   if (!ws || ws.readyState !== WebSocket.OPEN) {
     log("[local] not connected to hub");
     return;
@@ -488,7 +517,7 @@ newConvBtn.addEventListener("click", () => {
 });
 
 // --- Heartbeat ---
-setInterval(() => {
+heartbeatInterval = setInterval(() => {
   if (ws && ws.readyState === WebSocket.OPEN && registered) {
     ws.send(JSON.stringify({
       type: "heartbeat",

@@ -105,7 +105,7 @@ impl Classifier {
         } else if model_config.num_labels == 2 {
             log("[classifier] No id2label found, using default binary labels");
             // Default binary labels for dev
-            vec!["general".to_string(), "swarm".to_string()]
+            vec!["other".to_string(), "swarm".to_string()]
         } else {
             log(&format!("[classifier] No id2label found, generating {} numeric labels", model_config.num_labels));
             // Generate numeric labels: "0", "1", ...

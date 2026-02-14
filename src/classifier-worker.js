@@ -6,6 +6,10 @@ self.onmessage = async (e) => {
   const { type, payload } = e.data;
 
   if (type === 'init') {
+    if (classifier) {
+      self.postMessage({ type: 'error', error: 'already initialized' });
+      return;
+    }
     console.log('[classifier-worker] Received init message');
     const initStart = performance.now();
 

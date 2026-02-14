@@ -6,6 +6,10 @@ self.onmessage = async (e) => {
   const { type, ...data } = e.data;
 
   if (type === "init") {
+    if (engine) {
+      self.postMessage({ type: "init-error", error: "already initialized" });
+      return;
+    }
     try {
       engine = await CreateMLCEngine(data.model, {
         initProgressCallback: (progress) => {
@@ -41,7 +45,7 @@ self.onmessage = async (e) => {
           { role: "system", content: data.system || "You are a helpful assistant." },
           ...data.messages,
         ],
-        max_tokens: data.max_tokens || 256,
+        max_tokens: Math.min(data.max_tokens || 256, 512),
       });
       const elapsed = performance.now() - start;
 

@@ -98,12 +98,24 @@ export function createClassifier() {
     /**
      * Classify text. Returns { scores, label, score, inference_ms } or null on timeout.
      * @param {string} text - The text to classify
-     * @param {number} timeout - Timeout in ms (default 5000)
+     * @param {number} timeout - Timeout in ms (default 2000)
      * @returns {Promise<object|null>}
      */
-    classify(text, timeout = 5000) {
+    classify(text, timeout = 2000) {
       const id = nextId++;
+
+      // M5: Truncate text to protocol limit (1000 chars)
+      if (text.length > 1000) {
+        text = text.slice(0, 1000);
+      }
+
       console.log(`[classifier] classify() called: id=${id}, text_length=${text.length}, timeout=${timeout}ms`);
+
+      // m11: Limit concurrent classify calls
+      if (pending.size >= 10) {
+        console.warn(`[classifier] Too many pending classify calls (${pending.size}), rejecting id=${id}`);
+        return Promise.resolve(null);
+      }
 
       return new Promise((resolve) => {
         const startTime = performance.now();
