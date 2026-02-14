@@ -77,6 +77,7 @@ let tasksCompleted = 0;
 let inferring = false;
 let classifier = null;
 let classifierReady = false;
+let classifierFailed = false;
 let messages = [];
 
 // --- Tab title ---
@@ -213,8 +214,10 @@ async function initClassifier() {
     }
     register(); // Try to register (will check if all conditions met)
   } catch (err) {
+    classifierFailed = true;
     console.error("[classifier] failed:", err);
     log(`[local] classifier failed: ${err.message}`);
+    register();  // Try to register without tagger capability
   }
 }
 
@@ -283,11 +286,12 @@ function register() {
 
   const hasGpu = hardware && hardware.webgpu;
 
-  // Allow registration if either capability is ready
+  // Wait for all expected capabilities to resolve
   if (hasGpu) {
-    if (!classifierReady && !workerReady) return;
+    if (!workerReady) return;                              // Must have LLM
+    if (!classifierReady && !classifierFailed) return;     // Wait for classifier to resolve
   } else {
-    if (!classifierReady) return;  // tagger-only needs classifier
+    if (!classifierReady) return;                          // Tagger-only needs classifier
   }
 
   // Build capabilities from what's actually ready
