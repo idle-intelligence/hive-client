@@ -1,6 +1,6 @@
 /**
  * Create a classifier instance that runs in a Web Worker.
- * Returns { ready, classify(text), terminate() }.
+ * Returns { ready, classify(text), terminate(), onProgress }.
  */
 export function createClassifier() {
   console.log('[classifier] Creating classifier worker...');
@@ -20,9 +20,16 @@ export function createClassifier() {
   const pending = new Map();
   let nextId = 0;
   const initStart = performance.now();
+  let progressCallback = null;
 
   worker.onmessage = (e) => {
     const { type, id, result, error } = e.data;
+
+    if (type === 'init-progress') {
+      if (progressCallback) progressCallback(e.data);
+      return;
+    }
+
     console.log(`[classifier] Received message: type=${type}, id=${id}`);
 
     if (type === 'ready') {
@@ -86,6 +93,8 @@ export function createClassifier() {
 
   return {
     ready,
+    /** Set a callback for download progress: fn({progress, text}) */
+    set onProgress(fn) { progressCallback = fn; },
     /**
      * Classify text. Returns { scores, label, score, inference_ms } or null on timeout.
      * @param {string} text - The text to classify
