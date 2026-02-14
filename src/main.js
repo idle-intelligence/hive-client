@@ -280,17 +280,27 @@ function scheduleReconnect() {
 function register() {
   if (!ws || ws.readyState !== WebSocket.OPEN) return;
   if (registered) return;
-  if (!classifierReady) return;
 
   const hasGpu = hardware && hardware.webgpu;
-  if (hasGpu && !workerReady) return;
+
+  // Allow registration if either capability is ready
+  if (hasGpu) {
+    if (!classifierReady && !workerReady) return;
+  } else {
+    if (!classifierReady) return;  // tagger-only needs classifier
+  }
+
+  // Build capabilities from what's actually ready
+  const capabilities = [];
+  if (classifierReady) capabilities.push("tagger");
+  if (hasGpu && workerReady) capabilities.push("answerer");
+  if (capabilities.length === 0) return;
 
   // Switch from observer to drone on first registration
   peerId = "drone_" + peerSuffix;
 
-  const capabilities = hasGpu ? ["tagger", "answerer"] : ["tagger"];
-  const regModel = hasGpu ? model : "bert-classifier-v3";
-  const regModelSize = hasGpu ? extractModelSize(model) : "4M";
+  const regModel = hasGpu && workerReady ? model : "bert-classifier-v3";
+  const regModelSize = hasGpu && workerReady ? extractModelSize(model) : "4M";
 
   ws.send(JSON.stringify({
     type: "register",
