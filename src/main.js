@@ -433,60 +433,14 @@ async function submitMessage() {
   messages.push({ role: "user", content: text });
   updateConvIndicator();
 
-  // Classify message
-  let route = undefined;
-  let classifyResult = null;
-  const MIN_SCORE = 0.6;
-
-  if (classifierReady) {
-    classifyResult = await classifier.classify(text);
-    if (classifyResult) {
-      const { label, score, inference_ms } = classifyResult;
-      console.log("[classifier]", `label=${label} score=${score.toFixed(3)} (${inference_ms}ms)`);
-      log(`[classifier] "${text}" → ${label} (${(score * 100).toFixed(0)}%, ${inference_ms}ms)`);
-
-      // Use label if score above threshold
-      if (score >= MIN_SCORE) {
-        route = label;
-      } else {
-        console.log("[classifier]", `score below threshold (${MIN_SCORE}), defaulting to other`);
-        log(`[classifier] "${text}" → ${label} (${(score * 100).toFixed(0)}%, below threshold, defaulting to other)`);
-        route = "other";
-      }
-    } else {
-      console.log("[classifier] timeout");
-      log("[classifier] timeout, skipping classification");
-    }
-  } else {
-    console.log("[classifier] not ready, skipping classification");
-  }
-
-  // Observer gating: if not joined and trying to access swarm, show join prompt
-  if (!registered && route === "swarm") {
-    log("[local] swarm query blocked — join the swarm to ask about the swarm");
-    waitingForResponse = false;
-    askInput.disabled = false;
-    askBtn.disabled = false;
-    responseText.textContent = "Join the swarm to know the swarm.";
-    responseBox.style.display = "block";
-    askInput.focus();
-    return;
-  }
-
+  // Send message to hub (classification happens server-side via swarm)
   const msg = {
     type: "message",
     text,
     messages: [...messages], // Send full conversation history
   };
-  if (route) {
-    msg.route = route;
-  }
-  if (classifyResult) {
-    msg.classifier_ms = classifyResult.inference_ms;
-    msg.classifier_score = classifyResult.score;
-  }
 
-  console.log("[message]", msg.route ? `route=${msg.route}` : "no route", `(${messages.length} turns)`);
+  console.log("[message]", `sending to hub (${messages.length} turns)`);
   ws.send(JSON.stringify(msg));
 }
 
