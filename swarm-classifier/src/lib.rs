@@ -38,14 +38,8 @@ fn log(msg: &str) {
 #[derive(Debug, Deserialize)]
 struct ModelConfig {
     hidden_size: usize,
-    #[serde(default = "default_num_labels")]
     num_labels: usize,
-    #[serde(default)]
-    id2label: Option<HashMap<String, String>>,
-}
-
-fn default_num_labels() -> usize {
-    2
+    id2label: HashMap<String, String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -58,8 +52,8 @@ struct ClassificationResult {
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen)]
 pub struct Classifier {
     model: BertModel,
-    pooler_weight: Option<Tensor>,
-    pooler_bias: Option<Tensor>,
+    pooler_weight: Tensor,
+    pooler_bias: Tensor,
     classifier_weight: Tensor,
     classifier_bias: Tensor,
     tokenizer: Tokenizer,
@@ -94,25 +88,23 @@ impl Classifier {
         log(&format!("[classifier] Config parsed: hidden_size={}, num_labels={}",
             model_config.hidden_size, model_config.num_labels));
 
-        // Extract labels from id2label or use defaults
-        log("[classifier] Extracting labels...");
-        let labels = if let Some(id2label) = &model_config.id2label {
-            log(&format!("[classifier] Found id2label with {} entries", id2label.len()));
-            // Convert id2label map to sorted vector
-            let mut label_pairs: Vec<_> = id2label.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
-            label_pairs.sort_by_key(|(k, _)| k.parse::<usize>().unwrap_or(0));
-            label_pairs.into_iter().map(|(_, v)| v).collect()
-        } else if model_config.num_labels == 2 {
-            log("[classifier] No id2label found, using default binary labels");
-            // Default binary labels for dev
-            vec!["other".to_string(), "swarm".to_string()]
-        } else {
-            log(&format!("[classifier] No id2label found, generating {} numeric labels", model_config.num_labels));
-            // Generate numeric labels: "0", "1", ...
-            (0..model_config.num_labels)
-                .map(|i| i.to_string())
-                .collect()
-        };
+        // Labels come from id2label, which must name every class.
+        let mut label_pairs = Vec::with_capacity(model_config.id2label.len());
+        for (k, v) in &model_config.id2label {
+            let id: usize = k.parse()
+                .map_err(|_| to_error(format!("config id2label has a non-numeric id: {k}")))?;
+            label_pairs.push((id, v.clone()));
+        }
+        label_pairs.sort_by_key(|(id, _)| *id);
+        if label_pairs.len() != model_config.num_labels
+            || label_pairs.iter().enumerate().any(|(i, (id, _))| i != *id)
+        {
+            return Err(to_error(format!(
+                "config id2label does not give ids 0..{} for num_labels={}",
+                model_config.num_labels, model_config.num_labels
+            )));
+        }
+        let labels: Vec<String> = label_pairs.into_iter().map(|(_, v)| v).collect();
         log(&format!("[classifier] Labels extracted: {:?}", labels));
 
         // Parse full HuggingFace config for BERT
@@ -137,51 +129,15 @@ impl Classifier {
             .map_err(|e| to_error(format!("model load error: {e}")))?;
         log("[classifier] BERT encoder loaded successfully");
 
-        // Load pooler weights (optional - some models don't have pooler)
-        log("[classifier] Loading pooler layer...");
-        let (pooler_weight, pooler_bias) = match (
-            vb.get(&[model_config.hidden_size, model_config.hidden_size], "bert.pooler.dense.weight"),
-            vb.get(model_config.hidden_size, "bert.pooler.dense.bias")
-        ) {
-            (Ok(w), Ok(b)) => {
-                log(&format!("[classifier] Pooler found: weight shape={:?}, bias shape={:?}",
-                    w.shape(), b.shape()));
-                (Some(w), Some(b))
-            }
-            _ => {
-                log("[classifier] No pooler layer found - skipping pooling (some models don't have pooler)");
-                (None, None)
-            }
-        };
-
-        // Load classification head weights (or use random fallback for dev)
-        // HuggingFace saves these as "classifier.weight" and "classifier.bias"
-        log("[classifier] Loading classification head...");
-        let (classifier_weight, classifier_bias) = match (
-            vb.get(&[model_config.num_labels, model_config.hidden_size], "classifier.weight"),
-            vb.get(model_config.num_labels, "classifier.bias")
-        ) {
-            (Ok(w), Ok(b)) => {
-                log(&format!("[classifier] Classification head found: weight shape={:?}, bias shape={:?}",
-                    w.shape(), b.shape()));
-                (w, b)
-            }
-            _ => {
-                // Model has no classification head - use random weights for dev
-                log("[classifier] No classification head found - using random weights (dev mode)");
-
-                let weight = Tensor::randn(
-                    0f32,
-                    1f32,
-                    &[model_config.num_labels, model_config.hidden_size],
-                    &device
-                )?;
-                let bias = Tensor::zeros(&[model_config.num_labels], DType::F32, &device)?;
-                log(&format!("[classifier] Random weights created: weight shape={:?}, bias shape={:?}",
-                    weight.shape(), bias.shape()));
-                (weight, bias)
-            }
-        };
+        // Pooler and classification head must be in the file.
+        let pooler_weight = vb.get(&[model_config.hidden_size, model_config.hidden_size], "bert.pooler.dense.weight")
+            .map_err(|e| to_error(format!("pooler weight missing or wrong shape: {e}")))?;
+        let pooler_bias = vb.get(model_config.hidden_size, "bert.pooler.dense.bias")
+            .map_err(|e| to_error(format!("pooler bias missing or wrong shape: {e}")))?;
+        let classifier_weight = vb.get(&[model_config.num_labels, model_config.hidden_size], "classifier.weight")
+            .map_err(|e| to_error(format!("classifier weight missing or wrong shape: {e}")))?;
+        let classifier_bias = vb.get(model_config.num_labels, "classifier.bias")
+            .map_err(|e| to_error(format!("classifier bias missing or wrong shape: {e}")))?;
 
         // Load tokenizer
         log("[classifier] Loading tokenizer...");
@@ -242,21 +198,12 @@ impl Classifier {
         let cls_output = output.get(0)?.get(0)?;  // [hidden_size]
         log(&format!("[classify] CLS output shape: {:?}", cls_output.shape()));
 
-        // Pooler: dense + tanh (optional - some models don't have pooler)
-        let pooled_output = if let (Some(pooler_w), Some(pooler_b)) = (&self.pooler_weight, &self.pooler_bias) {
-            log("[classify] Running pooler layer...");
-            let cls_unsqueezed = cls_output.unsqueeze(0)?;  // [1, hidden_size]
-            let pooled = cls_unsqueezed
-                .matmul(&pooler_w.t()?)?  // [1, hidden_size]
-                .squeeze(0)?  // [hidden_size]
-                .broadcast_add(pooler_b)?
-                .tanh()?;
-            log(&format!("[classify] Pooled output shape: {:?}", pooled.shape()));
-            pooled
-        } else {
-            log("[classify] No pooler - using CLS output directly");
-            cls_output
-        };
+        // Pooler: dense + tanh
+        let pooled_output = cls_output.unsqueeze(0)?  // [1, hidden_size]
+            .matmul(&self.pooler_weight.t()?)?
+            .squeeze(0)?  // [hidden_size]
+            .broadcast_add(&self.pooler_bias)?
+            .tanh()?;
 
         // Classification head: linear layer
         // Add batch dimension for matmul: [hidden_size] -> [1, hidden_size]
@@ -330,6 +277,11 @@ mod tests {
 
     /// Generate a tiny BERT model in safetensors format
     fn generate_dummy_model() -> Vec<u8> {
+        generate_dummy_model_without(&[])
+    }
+
+    /// The same model with the named tensors left out
+    fn generate_dummy_model_without(skip: &[&str]) -> Vec<u8> {
         // Store all tensor data to keep it alive
         let mut tensor_data: Vec<Vec<u8>> = Vec::new();
         let mut tensor_names: Vec<String> = Vec::new();
@@ -345,6 +297,9 @@ mod tests {
 
         // Helper to create a tensor
         let mut add_tensor = |name: &str, shape: &[usize]| {
+            if skip.contains(&name) {
+                return;
+            }
             let size: usize = shape.iter().product();
             // Use pseudo-random values for better numerical stability
             let data_f32: Vec<f32> = (0..size).map(|_| next_f32()).collect();
@@ -543,6 +498,47 @@ mod tests {
             assert!(result.score > 0.0, "Invalid score for input: {}", input);
             println!("✓ Classified '{}' as '{}' (score: {:.3})", input, result.label, result.score);
         }
+    }
+
+    fn load_error(model: Vec<u8>, config: Vec<u8>) -> String {
+        match Classifier::new(&model, &config, &generate_dummy_tokenizer()) {
+            Ok(_) => panic!("loading an incomplete model must fail"),
+            Err(e) => e.to_string(),
+        }
+    }
+
+    #[test]
+    fn missing_pooler_fails() {
+        let err = load_error(
+            generate_dummy_model_without(&["bert.pooler.dense.weight", "bert.pooler.dense.bias"]),
+            generate_dummy_config(),
+        );
+        assert!(err.contains("pooler"), "{err}");
+    }
+
+    #[test]
+    fn missing_classifier_head_fails() {
+        let err = load_error(
+            generate_dummy_model_without(&["classifier.weight", "classifier.bias"]),
+            generate_dummy_config(),
+        );
+        assert!(err.contains("classifier"), "{err}");
+    }
+
+    #[test]
+    fn missing_id2label_fails() {
+        let mut config: serde_json::Value = serde_json::from_slice(&generate_dummy_config()).unwrap();
+        config.as_object_mut().unwrap().remove("id2label");
+        let err = load_error(generate_dummy_model(), serde_json::to_vec(&config).unwrap());
+        assert!(err.contains("id2label"), "{err}");
+    }
+
+    #[test]
+    fn missing_num_labels_fails() {
+        let mut config: serde_json::Value = serde_json::from_slice(&generate_dummy_config()).unwrap();
+        config.as_object_mut().unwrap().remove("num_labels");
+        let err = load_error(generate_dummy_model(), serde_json::to_vec(&config).unwrap());
+        assert!(err.contains("num_labels"), "{err}");
     }
 
     #[test]
