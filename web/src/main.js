@@ -1,6 +1,6 @@
-import { detectHardware, extractModelSize } from "./hardware.js?v=2026-10-15-3";
-import { createClassifier } from "./classifier.js?v=2026-10-15-3"
-import { HUB_URL as BUILT_HUB_URL } from "./config.js?v=2026-10-15-3";
+import { detectHardware, extractModelSize } from "./hardware.js?v=2026-10-15-4";
+import { createClassifier } from "./classifier.js?v=2026-10-15-4"
+import { HUB_URL as BUILT_HUB_URL } from "./config.js?v=2026-10-15-4";
 
 // --- DOM ---
 const hubStatus = document.getElementById("hub-status");
@@ -66,13 +66,30 @@ function resolveHubUrl(query, built, loc) {
   return `${loc.protocol === "https:" ? "wss" : "ws"}://${loc.host}/ws`;
 }
 
+// --- Storage ---
+// localStorage throws when storage is blocked. Without it the page still works:
+// a new peer id on every load, and no automatic join.
+function storageGet(key) {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function storageSet(key, value) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {}
+}
+
 // --- Peer ID ---
 function getPeerSuffix() {
-  let raw = localStorage.getItem("hive_peer_id");
+  const raw = storageGet("hive_peer_id");
   if (raw) return raw.replace(/^\w+_/, "");
   const bytes = crypto.getRandomValues(new Uint8Array(6));
   const suffix = Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
-  localStorage.setItem("hive_peer_id", suffix);
+  storageSet("hive_peer_id", suffix);
   return suffix;
 }
 
@@ -131,7 +148,7 @@ function updateBadge() {
 
 // --- Web Worker (lazy) ---
 function initWorker() {
-  worker = new Worker(new URL("./worker.js?v=2026-10-15-3", import.meta.url), { type: "module" });
+  worker = new Worker(new URL("./worker.js?v=2026-10-15-4", import.meta.url), { type: "module" });
 
   worker.onmessage = (e) => {
     const msg = e.data;
@@ -335,7 +352,7 @@ function register() {
     model_size: regModelSize,
     capabilities,
   }));
-  localStorage.setItem("hive_was_peer", "1");
+  storageSet("hive_was_peer", "1");
   log(`[local] registered as ${peerId} (${capabilities.join(", ")})`);
   updateBadge();
   updateTitle();
@@ -495,7 +512,7 @@ async function init() {
 
   connectHub();
 
-  if (localStorage.getItem("hive_was_peer")) {
+  if (storageGet("hive_was_peer")) {
     joinSwarm();
   }
 }
