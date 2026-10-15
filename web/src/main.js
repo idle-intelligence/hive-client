@@ -1,6 +1,6 @@
-import { detectHardware, extractModelSize } from "./hardware.js?v=2026-10-15-4";
-import { createClassifier } from "./classifier.js?v=2026-10-15-4"
-import { HUB_URL as BUILT_HUB_URL } from "./config.js?v=2026-10-15-4";
+import { detectHardware, extractModelSize } from "./hardware.js?v=2026-10-15-5";
+import { createClassifier } from "./classifier.js?v=2026-10-15-5"
+import { HUB_URL as BUILT_HUB_URL } from "./config.js?v=2026-10-15-5";
 
 // --- DOM ---
 const hubStatus = document.getElementById("hub-status");
@@ -148,7 +148,7 @@ function updateBadge() {
 
 // --- Web Worker (lazy) ---
 function initWorker() {
-  worker = new Worker(new URL("./worker.js?v=2026-10-15-4", import.meta.url), { type: "module" });
+  worker = new Worker(new URL("./worker.js?v=2026-10-15-5", import.meta.url), { type: "module" });
 
   worker.onmessage = (e) => {
     const msg = e.data;
@@ -257,6 +257,19 @@ let reconnectDelay = 1000;
 const MAX_RECONNECT_DELAY = 30000;
 let heartbeatInterval = null;
 
+function startHeartbeat() {
+  clearInterval(heartbeatInterval);
+  heartbeatInterval = setInterval(() => {
+    if (ws && ws.readyState === WebSocket.OPEN && registered) {
+      ws.send(JSON.stringify({
+        type: "heartbeat",
+        peer_id: peerId,
+        load: 0,
+      }));
+    }
+  }, 15000);
+}
+
 function connectHub() {
   if (ws && (ws.readyState === WebSocket.CONNECTING || ws.readyState === WebSocket.OPEN)) {
     return;
@@ -269,6 +282,7 @@ function connectHub() {
     reconnectDelay = 1000;
     setHubStatus("connected", "ok");
     log("[local] connected to hub");
+    startHeartbeat();
     if (joining) {
       register(); // Will check classifierReady + workerReady as needed
     }
@@ -486,17 +500,6 @@ newConvBtn.addEventListener("click", () => {
   responseBox.style.display = "none";
   log("[local] started new conversation");
 });
-
-// --- Heartbeat ---
-heartbeatInterval = setInterval(() => {
-  if (ws && ws.readyState === WebSocket.OPEN && registered) {
-    ws.send(JSON.stringify({
-      type: "heartbeat",
-      peer_id: peerId,
-      load: 0,
-    }));
-  }
-}, 15000);
 
 // --- Init ---
 async function init() {
