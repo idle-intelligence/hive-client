@@ -35,6 +35,15 @@ fn log(msg: &str) {
 }
 
 
+// A Rust panic would otherwise surface in the browser as "unreachable".
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen(start)]
+fn start() {
+    std::panic::set_hook(Box::new(|info| {
+        web_sys::console::error_1(&wasm_bindgen::JsValue::from_str(&info.to_string()));
+    }));
+}
+
 #[derive(Debug, Deserialize)]
 struct ModelConfig {
     hidden_size: usize,

@@ -4,7 +4,7 @@
  */
 export function createClassifier() {
   console.log('[classifier] Creating classifier worker...');
-  const worker = new Worker(new URL('./classifier-worker.js?v=2026-10-15-2', import.meta.url), { type: 'module' });
+  const worker = new Worker(new URL('./classifier-worker.js?v=2026-10-15-3', import.meta.url), { type: 'module' });
   console.log('[classifier] Worker created');
 
   let readyResolve;
@@ -74,14 +74,12 @@ export function createClassifier() {
   };
 
   worker.onerror = (err) => {
-    console.error('[classifier] Worker error event:', err);
-    console.error('[classifier] Error details:', {
-      message: err.message,
-      filename: err.filename,
-      lineno: err.lineno,
-      colno: err.colno,
-    });
+    console.error('[classifier] Worker error:', err.message, err.filename, err.lineno, err.colno);
     readyReject(err);
+    for (const [id, handler] of pending) {
+      handler.reject(new Error(err.message || 'worker error'));
+      pending.delete(id);
+    }
   };
 
   // Kick off initialization
