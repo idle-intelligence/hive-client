@@ -1,6 +1,6 @@
-import { detectHardware, extractModelSize } from "./hardware.js?v=2026-10-15-6";
-import { createClassifier } from "./classifier.js?v=2026-10-15-6"
-import { HUB_URL as BUILT_HUB_URL } from "./config.js?v=2026-10-15-6";
+import { detectHardware, extractModelSize } from "./hardware.js?v=2026-10-15-7";
+import { createClassifier } from "./classifier.js?v=2026-10-15-7"
+import { HUB_URL as BUILT_HUB_URL } from "./config.js?v=2026-10-15-7";
 
 // --- DOM ---
 const hubStatus = document.getElementById("hub-status");
@@ -149,7 +149,7 @@ function updateBadge() {
 // --- Web Worker (lazy) ---
 function initWorker() {
   if (worker) worker.terminate();
-  worker = new Worker(new URL("./worker.js?v=2026-10-15-6", import.meta.url), { type: "module" });
+  worker = new Worker(new URL("./worker.js?v=2026-10-15-7", import.meta.url), { type: "module" });
 
   worker.onmessage = (e) => {
     const msg = e.data;
@@ -439,12 +439,21 @@ function sendResult(result) {
 }
 
 // --- Ask ---
+// Protocol limits, the same as the hub's: characters per message, messages of history.
+const MAX_MESSAGE_LENGTH = 1000;
+const MAX_HISTORY_MESSAGES = 20;
+
+// The history the hub gets: the last messages, each cut to the limit, starting with a user message.
+function historyForHub() {
+  let recent = messages.slice(-MAX_HISTORY_MESSAGES);
+  if (recent[0].role !== "user") recent = recent.slice(1);
+  return recent.map(m => ({ role: m.role, content: m.content.slice(0, MAX_MESSAGE_LENGTH) }));
+}
+
 async function submitMessage() {
   let text = askInput.value.trim();
   if (!text) return;
 
-  // Enforce protocol limit: max 1000 characters
-  const MAX_MESSAGE_LENGTH = 1000;
   if (text.length > MAX_MESSAGE_LENGTH) {
     text = text.substring(0, MAX_MESSAGE_LENGTH);
     log(`[local] message truncated to ${MAX_MESSAGE_LENGTH} chars`);
@@ -470,7 +479,7 @@ async function submitMessage() {
   const msg = {
     type: "message",
     text,
-    messages: [...messages], // Send full conversation history
+    messages: historyForHub(),
   };
 
   console.log("[message]", `sending to hub (${messages.length} turns)`);
