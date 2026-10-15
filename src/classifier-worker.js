@@ -1,5 +1,8 @@
 import init, { Classifier } from '../swarm-classifier/pkg/swarm_classifier.js';
 
+// Pinned Hugging Face revision of the intent classifier. Override with VITE_CLASSIFIER_MODEL_BASE (for example /models).
+const DEFAULT_MODEL_BASE = 'https://huggingface.co/idle-intelligence/inference-at-home/resolve/32e198857b22ff8039dcbaf0742ef256f87f5de1/classifiers/intent';
+
 let classifier = null;
 
 self.onmessage = async (e) => {
@@ -25,9 +28,10 @@ self.onmessage = async (e) => {
       console.log('[classifier-worker] Fetching model files...');
       const fetchStart = performance.now();
 
-      const modelUrl = '/models/model.safetensors';
-      const configUrl = '/models/config.json';
-      const tokenizerUrl = '/models/tokenizer.json';
+      const base = (import.meta.env.VITE_CLASSIFIER_MODEL_BASE || DEFAULT_MODEL_BASE).replace(/\/+$/, '');
+      const modelUrl = `${base}/model.safetensors`;
+      const configUrl = `${base}/config.json`;
+      const tokenizerUrl = `${base}/tokenizer.json`;
       console.log(`[classifier-worker] Model URL: ${modelUrl}`);
       console.log(`[classifier-worker] Config URL: ${configUrl}`);
       console.log(`[classifier-worker] Tokenizer URL: ${tokenizerUrl}`);
