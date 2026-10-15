@@ -79,7 +79,7 @@ const peerSuffix = getPeerSuffix();
 let peerId = null;
 
 // --- State ---
-let model = "SmolLM2-1.7B-Instruct-q4f16_1-MLC";
+const model = "SmolLM2-1.7B-Instruct-Q4_0";
 const HUB_URL = resolveHubUrl(
   new URLSearchParams(window.location.search).get("hub"),
   import.meta.env.VITE_HUB_URL,
@@ -147,6 +147,7 @@ function initWorker() {
     if (msg.type === "init-done") {
       progressBar.style.display = "none";
       workerReady = true;
+      log(`[local] model ready (${msg.backend})`);
       updateTitle();
       register();
       return;
@@ -191,13 +192,10 @@ function joinSwarm() {
 
   if (hardware && hardware.webgpu) {
     // Full drone: classifier + LLM in parallel
-    model = hardware.f16
-      ? "SmolLM2-1.7B-Instruct-q4f16_1-MLC"
-      : "SmolLM2-1.7B-Instruct-q4f32_1-MLC";
     log(`[local] loading ${model} + classifier...`);
     updateTitle();
     initWorker();
-    worker.postMessage({ type: "init", model });
+    worker.postMessage({ type: "init" });
   } else {
     // Tagger-only: classifier only
     log("[local] loading classifier...");
