@@ -4,10 +4,7 @@
  */
 export function createClassifier() {
   console.log('[classifier] Creating classifier worker...');
-  const workerUrl = new URL('./classifier-worker.js', import.meta.url);
-  console.log('[classifier] Worker URL:', workerUrl.href);
-
-  const worker = new Worker(workerUrl, { type: 'module' });
+  const worker = new Worker(new URL('./classifier-worker.js', import.meta.url), { type: 'module' });
   console.log('[classifier] Worker created');
 
   let readyResolve;

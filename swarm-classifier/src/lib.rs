@@ -566,7 +566,7 @@ mod tests {
         use std::fs;
 
         // Path to the real model file
-        let model_path = "public/models/model.safetensors";
+        let model_path = concat!(env!("CARGO_MANIFEST_DIR"), "/../public/models/model.safetensors");
 
         println!("\n=== INSPECTING REAL MODEL FILE ===");
         println!("Path: {}", model_path);
