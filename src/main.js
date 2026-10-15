@@ -89,6 +89,7 @@ let ws = null;
 let registered = false;
 let worker = null;
 let workerReady = false;
+let workerFailed = false;
 let joining = false;
 let tokS = 0;
 let hardware = null;
@@ -102,7 +103,7 @@ let messages = [];
 
 // --- Tab title ---
 function updateTitle() {
-  if (joining && hardware?.webgpu && !workerReady) {
+  if (joining && !workerReady && !workerFailed) {
     document.title = "\u23F3 Hive \u2014 loading model...";
   } else if (joining && !classifierReady) {
     document.title = "\u23F3 Hive \u2014 loading classifier...";
@@ -119,8 +120,7 @@ function updateTitle() {
 
 // --- Peer badge ---
 function updateBadge() {
-  const hasGpu = hardware && hardware.webgpu;
-  if (hasGpu) {
+  if (workerReady) {
     const speed = tokS ? `${tokS} tok/s` : "benchmarking...";
     setPeerArea(`<span class="badge">\uD83D\uDFE2 ${peerId} | ${speed} | ${tasksCompleted} task${tasksCompleted === 1 ? "" : "s"}</span>`);
   } else {
@@ -155,10 +155,10 @@ function initWorker() {
 
     if (msg.type === "init-error") {
       progressBar.style.display = "none";
-      joining = false;
-      joinBtn.disabled = false;
+      workerFailed = true;
       setPeerArea(`<span class="err">error: ${msg.error}</span>`);
       log(`[local] model load failed: ${msg.error}`);
+      register(); // Joins as a tagger if the classifier is ready
       return;
     }
 
@@ -190,17 +190,11 @@ function joinSwarm() {
   // Start classifier (both paths need it)
   initClassifier();
 
-  if (hardware && hardware.webgpu) {
-    // Full drone: classifier + LLM in parallel
-    log(`[local] loading ${model} + classifier...`);
-    updateTitle();
-    initWorker();
-    worker.postMessage({ type: "init" });
-  } else {
-    // Tagger-only: classifier only
-    log("[local] loading classifier...");
-    updateTitle();
-  }
+  // Full drone: classifier + LLM in parallel, on WebGPU or the CPU
+  log(`[local] loading ${model} + classifier...`);
+  updateTitle();
+  initWorker();
+  worker.postMessage({ type: "init" });
 }
 
 joinBtn.addEventListener("click", joinSwarm);
@@ -219,7 +213,7 @@ async function initClassifier() {
     await classifier.ready;
     classifierReady = true;
     // Hide progress bar after download+init
-    if (!hardware?.webgpu || workerReady) {
+    if (workerReady || workerFailed) {
       progressBar.style.display = "none";
     }
     // Warmup: trigger WASM JIT compilation so first real classify is fast
@@ -312,29 +306,16 @@ function register() {
   if (registered) return;
   registered = true;  // Set immediately to prevent re-entry
 
-  const hasGpu = hardware && hardware.webgpu;
-
-  // Wait for all expected capabilities to resolve
-  if (hasGpu) {
-    if (!workerReady) {
-      registered = false;  // Reset if not ready
-      return;
-    }
-    if (!classifierReady && !classifierFailed) {
-      registered = false;  // Reset if not ready
-      return;
-    }
-  } else {
-    if (!classifierReady) {
-      registered = false;  // Reset if not ready
-      return;
-    }
+  // Wait for the model and the classifier to be ready or failed
+  if ((!workerReady && !workerFailed) || (!classifierReady && !classifierFailed)) {
+    registered = false;  // Reset if not ready
+    return;
   }
 
   // Build capabilities from what's actually ready
   const capabilities = [];
   if (classifierReady) capabilities.push("tagger");
-  if (hasGpu && workerReady) capabilities.push("answerer");
+  if (workerReady) capabilities.push("answerer");
   if (capabilities.length === 0) {
     registered = false;  // Reset if no capabilities
     return;
@@ -343,8 +324,8 @@ function register() {
   // Switch from observer to drone on first registration
   peerId = "drone_" + peerSuffix;
 
-  const regModel = hasGpu && workerReady ? model : "bert-classifier-v3";
-  const regModelSize = hasGpu && workerReady ? extractModelSize(model) : "4M";
+  const regModel = workerReady ? model : "bert-classifier-v3";
+  const regModelSize = workerReady ? extractModelSize(model) : "4M";
 
   ws.send(JSON.stringify({
     type: "register",
@@ -508,7 +489,7 @@ async function init() {
   log(`[local] ${hardware.cores} cores, ${hardware.memory_gb}GB RAM, gpu: ${hardware.gpu || "none"}, webgpu: ${hardware.webgpu}`);
 
   if (!hardware.webgpu) {
-    log("[local] no WebGPU \u2014 can join as tagger");
+    log("[local] no WebGPU \u2014 can join, answers on the CPU");
   }
 
   connectHub();
