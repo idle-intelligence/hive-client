@@ -1,5 +1,5 @@
-import init, { Classifier } from '../classifier/swarm_classifier.js?v=2026-10-15-1';
-import { CLASSIFIER_MODEL_BASE } from './config.js?v=2026-10-15-1';
+import init, { Classifier } from '../classifier/swarm_classifier.js?v=2026-10-15-2';
+import { CLASSIFIER_MODEL_BASE } from './config.js?v=2026-10-15-2';
 
 let classifier = null;
 
@@ -18,7 +18,7 @@ self.onmessage = async (e) => {
       // Initialize WASM
       console.log('[classifier-worker] Initializing WASM...');
       const wasmStart = performance.now();
-      await init({ module_or_path: new URL('../classifier/swarm_classifier_bg.wasm?v=2026-10-15-1', import.meta.url) });
+      await init({ module_or_path: new URL('../classifier/swarm_classifier_bg.wasm?v=2026-10-15-2', import.meta.url) });
       const wasmTime = Math.round(performance.now() - wasmStart);
       console.log(`[classifier-worker] WASM initialized in ${wasmTime}ms`);
 
@@ -137,15 +137,12 @@ self.onmessage = async (e) => {
     }
 
     try {
-      const textPreview = payload.text.slice(0, 50) + (payload.text.length > 50 ? '...' : '');
-      console.log(`[classifier-worker] Classify request (id=${payload.id}): "${textPreview}" (${payload.text.length} chars)`);
-
       const t0 = performance.now();
       const resultJson = classifier.classify(payload.text);
       const inference_ms = Math.round(performance.now() - t0);
       const result = JSON.parse(resultJson);
 
-      console.log(`[classifier-worker] Classify result (id=${payload.id}, ${inference_ms}ms):`, JSON.stringify(result));
+      console.log(`[classifier-worker] classified: ${result.label} ${result.score.toFixed(2)} ${inference_ms}ms`);
 
       self.postMessage({
         type: 'result',

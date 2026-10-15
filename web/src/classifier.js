@@ -4,7 +4,7 @@
  */
 export function createClassifier() {
   console.log('[classifier] Creating classifier worker...');
-  const worker = new Worker(new URL('./classifier-worker.js?v=2026-10-15-1', import.meta.url), { type: 'module' });
+  const worker = new Worker(new URL('./classifier-worker.js?v=2026-10-15-2', import.meta.url), { type: 'module' });
   console.log('[classifier] Worker created');
 
   let readyResolve;
@@ -48,7 +48,7 @@ export function createClassifier() {
       const handler = pending.get(id);
       if (handler) {
         const roundTrip = Math.round(performance.now() - handler.startTime);
-        console.log(`[classifier] Result for id=${id} (round-trip: ${roundTrip}ms):`, result);
+        console.log(`[classifier] classified: ${result.label} ${result.score.toFixed(2)} ${roundTrip}ms`);
         handler.resolve(result);
         pending.delete(id);
       } else {
@@ -105,8 +105,6 @@ export function createClassifier() {
       if (text.length > 1000) {
         text = text.slice(0, 1000);
       }
-
-      console.log(`[classifier] classify() called: id=${id}, text_length=${text.length}, timeout=${timeout}ms`);
 
       // m11: Limit concurrent classify calls
       if (pending.size >= 10) {

@@ -164,39 +164,26 @@ impl Classifier {
     /// Classify a single input string.
     /// Returns JSON: { "scores": { "general": 0.03, "swarm": 0.97 }, "label": "swarm", "score": 0.97 }
     pub fn classify(&self, text: &str) -> Result<String, ClassifierError> {
-        log(&format!("[classify] Starting classification for text (len={}): {:?}", text.len(), text));
-
         // Tokenize
-        log("[classify] Tokenizing...");
         let encoding = self.tokenizer.encode(text, true)
             .map_err(|e| to_error(format!("tokenize error: {e}")))?;
 
         let token_ids = encoding.get_ids();
         let type_ids = encoding.get_type_ids();
         let attention_mask = encoding.get_attention_mask();
-        log(&format!("[classify] Tokenized: {} tokens", token_ids.len()));
-        log(&format!("[classify] Token IDs (first 10): {:?}", &token_ids[..token_ids.len().min(10)]));
 
-        log("[classify] Creating input tensors...");
         let token_ids = Tensor::new(token_ids, &self.device)?
             .unsqueeze(0)?;  // batch dim
         let type_ids = Tensor::new(type_ids, &self.device)?
             .unsqueeze(0)?;
         let attention_mask = Tensor::new(attention_mask, &self.device)?
             .unsqueeze(0)?;  // batch dim
-        log(&format!("[classify] token_ids shape: {:?}", token_ids.shape()));
-        log(&format!("[classify] type_ids shape: {:?}", type_ids.shape()));
-        log(&format!("[classify] attention_mask shape: {:?}", attention_mask.shape()));
 
         // Forward pass through BERT
-        log("[classify] Running BERT forward pass...");
         let output = self.model.forward(&token_ids, &type_ids, Some(&attention_mask))?;
-        log(&format!("[classify] BERT output shape: {:?}", output.shape()));
 
         // Take [CLS] token embedding (first token)
-        log("[classify] Extracting [CLS] token embedding...");
         let cls_output = output.get(0)?.get(0)?;  // [hidden_size]
-        log(&format!("[classify] CLS output shape: {:?}", cls_output.shape()));
 
         // Pooler: dense + tanh
         let pooled_output = cls_output.unsqueeze(0)?  // [1, hidden_size]
@@ -207,33 +194,22 @@ impl Classifier {
 
         // Classification head: linear layer
         // Add batch dimension for matmul: [hidden_size] -> [1, hidden_size]
-        log("[classify] Running classification head...");
         let pooled_output = pooled_output.unsqueeze(0)?;  // [1, hidden_size]
-        log(&format!("[classify] Input to classifier shape: {:?}", pooled_output.shape()));
-        log(&format!("[classify] Classifier weight shape: {:?}", self.classifier_weight.shape()));
 
         let logits = pooled_output
             .matmul(&self.classifier_weight.t()?)?  // [1, num_labels]
             .squeeze(0)?  // [num_labels]
             .broadcast_add(&self.classifier_bias)?;
-        log(&format!("[classify] Logits shape: {:?}", logits.shape()));
-
-        let logits_vec: Vec<f32> = logits.to_vec1()?;
-        log(&format!("[classify] Raw logits: {:?}", logits_vec));
 
         // Softmax
-        log("[classify] Applying softmax...");
         let probs = candle_nn::ops::softmax(&logits, 0)?;
         let probs_vec: Vec<f32> = probs.to_vec1()?;
-        log(&format!("[classify] Softmax probs: {:?}", probs_vec));
 
         // Find best label
-        log("[classify] Finding best label...");
         let (best_idx, &best_score) = probs_vec.iter()
             .enumerate()
             .max_by(|a, b| a.1.partial_cmp(b.1).unwrap())
             .unwrap();
-        log(&format!("[classify] Best label: {} (idx={}, score={:.4})", self.labels[best_idx], best_idx, best_score));
 
         // Build full scores map
         let scores: HashMap<String, f32> = self.labels.iter()
@@ -246,8 +222,6 @@ impl Classifier {
             label: self.labels[best_idx].clone(),
             score: best_score,
         };
-
-        log(&format!("[classify] Classification complete: label={}, score={:.4}", result.label, result.score));
 
         serde_json::to_string(&result)
             .map_err(|e| to_error(format!("json serialize error: {e}")))
