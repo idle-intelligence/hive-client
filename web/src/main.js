@@ -1,6 +1,6 @@
-import { detectHardware, extractModelSize } from "./hardware.js?v=2026-10-15-8";
-import { createClassifier } from "./classifier.js?v=2026-10-15-8"
-import { HUB_URL as BUILT_HUB_URL } from "./config.js?v=2026-10-15-8";
+import { detectHardware, extractModelSize } from "./hardware.js?v=2026-10-15-9";
+import { createClassifier } from "./classifier.js?v=2026-10-15-9"
+import { HUB_URL as BUILT_HUB_URL } from "./config.js?v=2026-10-15-9";
 
 // --- DOM ---
 const hubStatus = document.getElementById("hub-status");
@@ -34,6 +34,10 @@ function updateConvIndicator() {
   }
 }
 
+// A feed line costs about 2.5 KB in the browser (two DOM nodes and their layout),
+// so this keeps the feed near 12 MB, small next to a model tab on a phone.
+const MAX_FEED_LINES = 5000;
+
 function log(line) {
   const span = document.createElement("span");
   span.textContent = line + "\n";
@@ -46,6 +50,7 @@ function log(line) {
     }
   }
   feed.appendChild(span);
+  while (feed.childElementCount > MAX_FEED_LINES) feed.firstElementChild.remove();
   feed.scrollTop = feed.scrollHeight;
 }
 
@@ -151,7 +156,7 @@ function updateBadge() {
 // --- Web Worker (lazy) ---
 function initWorker() {
   if (worker) worker.terminate();
-  worker = new Worker(new URL("./worker.js?v=2026-10-15-8", import.meta.url), { type: "module" });
+  worker = new Worker(new URL("./worker.js?v=2026-10-15-9", import.meta.url), { type: "module" });
 
   worker.onmessage = (e) => {
     const msg = e.data;
