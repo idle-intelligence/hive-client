@@ -49,18 +49,19 @@ function log(line) {
 }
 
 // --- Hub URL ---
-// Order: ?hub= on the page URL, then VITE_HUB_URL at build time, then this page's own host.
-// A ws:// hub is accepted only on localhost; anything else must be wss://.
+// The hub is VITE_HUB_URL (set at build time), else this page's own host.
+// ?hub= on the page URL is honoured only for a hub on this machine (development):
+// a link must not be able to send visitors to someone else's hub.
 function resolveHubUrl(query, built, loc) {
-  for (const candidate of [query, built]) {
-    if (!candidate) continue;
+  if (query) {
     try {
-      const u = new URL(candidate);
+      const u = new URL(query);
       const local = u.hostname === "localhost" || u.hostname === "127.0.0.1" || u.hostname === "[::1]" || u.hostname.endsWith(".localhost");
-      if (u.protocol === "wss:" || (u.protocol === "ws:" && local)) return u.href;
+      if (local && (u.protocol === "ws:" || u.protocol === "wss:")) return u.href;
     } catch {}
-    console.warn("[hive] ignoring invalid hub URL:", candidate);
+    console.warn("[hive] ignoring ?hub= (only a local hub is allowed):", query);
   }
+  if (built) return built;
   return `${loc.protocol === "https:" ? "wss" : "ws"}://${loc.host}/ws`;
 }
 
