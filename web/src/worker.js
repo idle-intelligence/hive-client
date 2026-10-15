@@ -20,7 +20,7 @@
 // No top-level await: a module worker with a top-level await can drop
 // messages posted before it resolves. self.onmessage is wired first and
 // buffers into EARLY until the real handlers are installed.
-import { getModel } from "./lib/model-cache.js";
+import { getModel } from "./lib/model-cache.js?v=2026-10-15-1";
 
 const EARLY = [];
 self.onmessage = (e) => EARLY.push(e);
@@ -28,7 +28,7 @@ self.onmessage = (e) => EARLY.push(e);
 // The lean commit in public/lean/COMMIT; it is also the ?v= tag inside the
 // threads build's own imports. scripts/ci.sh checks the two agree.
 const ENGINE_BUILD = "2f381ca";
-const LEAN_BASE = `${import.meta.env.BASE_URL}lean`;
+const LEAN_BASE = "../lean";
 
 const HF_GGUF = "https://huggingface.co/bartowski/SmolLM2-1.7B-Instruct-GGUF/resolve/1f03464768bfcc0319fc50da8ff5fb20b6417ba2";
 const HF_BASE = "https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct/resolve/31b70e2e869a7173562077fd711b654946d38674";
@@ -67,12 +67,12 @@ let chatTemplate = null;
 // 'webgpu' and 'single' use the default build (pkg).
 async function loadModule(which) {
   if (which === "threads") {
-    const mod = await import(/* @vite-ignore */ `${LEAN_BASE}/pkg-mt/lean.js?v=${ENGINE_BUILD}`);
+    const mod = await import(`${LEAN_BASE}/pkg-mt/lean.js?v=${ENGINE_BUILD}`);
     await mod.default(`${LEAN_BASE}/pkg-mt/lean_bg.wasm?v=${ENGINE_BUILD}`);
     await mod.initThreadPool(navigator.hardwareConcurrency);
     return mod;
   }
-  const mod = await import(/* @vite-ignore */ `${LEAN_BASE}/pkg/lean.js?v=${ENGINE_BUILD}`);
+  const mod = await import(`${LEAN_BASE}/pkg/lean.js?v=${ENGINE_BUILD}`);
   await mod.default(`${LEAN_BASE}/pkg/lean_bg.wasm?v=${ENGINE_BUILD}`);
   return mod;
 }

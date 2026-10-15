@@ -1,5 +1,6 @@
-import { detectHardware, extractModelSize } from "./hardware.js";
-import { createClassifier } from "./classifier.js";
+import { detectHardware, extractModelSize } from "./hardware.js?v=2026-10-15-1";
+import { createClassifier } from "./classifier.js?v=2026-10-15-1"
+import { HUB_URL as BUILT_HUB_URL } from "./config.js?v=2026-10-15-1";
 
 // --- DOM ---
 const hubStatus = document.getElementById("hub-status");
@@ -49,7 +50,7 @@ function log(line) {
 }
 
 // --- Hub URL ---
-// The hub is VITE_HUB_URL (set at build time), else this page's own host.
+// The hub is HUB_URL from config.js, else this page's own host.
 // ?hub= on the page URL is honoured only for a hub on this machine (development):
 // a link must not be able to send visitors to someone else's hub.
 function resolveHubUrl(query, built, loc) {
@@ -82,7 +83,7 @@ let peerId = null;
 const model = "SmolLM2-1.7B-Instruct-Q4_0";
 const HUB_URL = resolveHubUrl(
   new URLSearchParams(window.location.search).get("hub"),
-  import.meta.env.VITE_HUB_URL,
+  BUILT_HUB_URL,
   window.location,
 );
 let ws = null;
@@ -130,7 +131,7 @@ function updateBadge() {
 
 // --- Web Worker (lazy) ---
 function initWorker() {
-  worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
+  worker = new Worker(new URL("./worker.js?v=2026-10-15-1", import.meta.url), { type: "module" });
 
   worker.onmessage = (e) => {
     const msg = e.data;

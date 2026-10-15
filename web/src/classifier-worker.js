@@ -1,7 +1,5 @@
-import init, { Classifier } from '../swarm-classifier/pkg/swarm_classifier.js';
-
-// Pinned Hugging Face revision of the intent classifier. Override with VITE_CLASSIFIER_MODEL_BASE (for example /models).
-const DEFAULT_MODEL_BASE = 'https://huggingface.co/idle-intelligence/inference-at-home/resolve/32e198857b22ff8039dcbaf0742ef256f87f5de1/classifiers/intent';
+import init, { Classifier } from '../classifier/swarm_classifier.js?v=2026-10-15-1';
+import { CLASSIFIER_MODEL_BASE } from './config.js?v=2026-10-15-1';
 
 let classifier = null;
 
@@ -20,7 +18,7 @@ self.onmessage = async (e) => {
       // Initialize WASM
       console.log('[classifier-worker] Initializing WASM...');
       const wasmStart = performance.now();
-      await init();
+      await init({ module_or_path: new URL('../classifier/swarm_classifier_bg.wasm?v=2026-10-15-1', import.meta.url) });
       const wasmTime = Math.round(performance.now() - wasmStart);
       console.log(`[classifier-worker] WASM initialized in ${wasmTime}ms`);
 
@@ -28,7 +26,7 @@ self.onmessage = async (e) => {
       console.log('[classifier-worker] Fetching model files...');
       const fetchStart = performance.now();
 
-      const base = (import.meta.env.VITE_CLASSIFIER_MODEL_BASE || DEFAULT_MODEL_BASE).replace(/\/+$/, '');
+      const base = CLASSIFIER_MODEL_BASE.replace(/\/+$/, '');
       const modelUrl = `${base}/model.safetensors`;
       const configUrl = `${base}/config.json`;
       const tokenizerUrl = `${base}/tokenizer.json`;

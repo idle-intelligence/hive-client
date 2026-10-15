@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Download the classifier files into public/models/, pinned to one Hugging Face
+# Download the classifier files into web/models/, pinned to one Hugging Face
 # revision and checked against known SHA-256 sums.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 REV=32e198857b22ff8039dcbaf0742ef256f87f5de1
 BASE="https://huggingface.co/idle-intelligence/inference-at-home/resolve/$REV/classifiers/intent"
-DEST=public/models
+DEST=web/models
 mkdir -p "$DEST"
 
 fetch() { # name sha256
