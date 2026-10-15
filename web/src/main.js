@@ -1,6 +1,6 @@
-import { detectHardware, extractModelSize } from "./hardware.js?v=2026-10-15-7";
-import { createClassifier } from "./classifier.js?v=2026-10-15-7"
-import { HUB_URL as BUILT_HUB_URL } from "./config.js?v=2026-10-15-7";
+import { detectHardware, extractModelSize } from "./hardware.js?v=2026-10-15-8";
+import { createClassifier } from "./classifier.js?v=2026-10-15-8"
+import { HUB_URL as BUILT_HUB_URL } from "./config.js?v=2026-10-15-8";
 
 // --- DOM ---
 const hubStatus = document.getElementById("hub-status");
@@ -114,6 +114,8 @@ let hardware = null;
 let waitingForResponse = false;
 let tasksCompleted = 0;
 let inferring = false;
+const generating = new Set(); // ids of tasks given to the language model worker
+let classifyQueue = Promise.resolve(); // one classification at a time
 let classifier = null;
 let classifierReady = false;
 let classifierFailed = false;
@@ -149,7 +151,7 @@ function updateBadge() {
 // --- Web Worker (lazy) ---
 function initWorker() {
   if (worker) worker.terminate();
-  worker = new Worker(new URL("./worker.js?v=2026-10-15-7", import.meta.url), { type: "module" });
+  worker = new Worker(new URL("./worker.js?v=2026-10-15-8", import.meta.url), { type: "module" });
 
   worker.onmessage = (e) => {
     const msg = e.data;
@@ -182,7 +184,8 @@ function initWorker() {
     }
 
     if (msg.type === "generate-done") {
-      inferring = false;
+      generating.delete(msg.task_id);
+      inferring = generating.size > 0;
       if (!tokS) tokS = msg.tok_s;
       tasksCompleted++;
       updateTitle();
@@ -192,11 +195,22 @@ function initWorker() {
     }
 
     if (msg.type === "generate-error") {
-      inferring = false;
+      generating.delete(msg.task_id);
+      inferring = generating.size > 0;
       updateTitle();
       log(`[local] inference error: ${msg.error}`);
+      failTask(msg.task_id, msg.error);
       return;
     }
+  };
+
+  worker.onerror = (e) => {
+    const reason = e.message || "worker error";
+    log(`[local] model worker error: ${reason}`);
+    for (const id of generating) failTask(id, reason);
+    generating.clear();
+    inferring = false;
+    updateTitle();
   };
 }
 
@@ -386,6 +400,7 @@ function handleTask(task) {
     return;
   }
   log(`[local] received task ${task.task_id}`);
+  generating.add(task.task_id);
   inferring = true;
   updateTitle();
   worker.postMessage({
@@ -397,16 +412,22 @@ function handleTask(task) {
   });
 }
 
-async function handleClassifyTask(task) {
+function handleClassifyTask(task) {
   if (!classifierReady) {
     log(`[local] received classify task ${task.task_id} but classifier not ready, ignoring`);
     return;
   }
   log(`[local] classify task ${task.task_id}`);
-  const text = task.text;
-  const result = await classifier.classify(text);
+  classifyQueue = classifyQueue
+    .then(() => runClassifyTask(task))
+    .catch((err) => log(`[local] classify ${task.task_id} error: ${err.message}`));
+}
+
+async function runClassifyTask(task) {
+  const result = await classifier.classify(task.text);
   if (!result) {
     log(`[local] classify ${task.task_id} failed (timeout or error)`);
+    failTask(task.task_id, "classification timed out or failed");
     return;
   }
   tasksCompleted++;
@@ -420,6 +441,15 @@ async function handleClassifyTask(task) {
     inference_ms: result.inference_ms || 0,
   }));
   log(`[local] classify ${task.task_id} → ${result.label} (${(result.score * 100).toFixed(0)}%, ${result.inference_ms}ms)`);
+}
+
+function failTask(taskId, reason) {
+  if (!ws || ws.readyState !== WebSocket.OPEN) return;
+  ws.send(JSON.stringify({
+    type: "task_failed",
+    task_id: taskId,
+    reason: String(reason).slice(0, 200),
+  }));
 }
 
 function sendResult(result) {
