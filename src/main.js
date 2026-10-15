@@ -48,6 +48,22 @@ function log(line) {
   feed.scrollTop = feed.scrollHeight;
 }
 
+// --- Hub URL ---
+// Order: ?hub= on the page URL, then VITE_HUB_URL at build time, then this page's own host.
+// A ws:// hub is accepted only on localhost; anything else must be wss://.
+function resolveHubUrl(query, built, loc) {
+  for (const candidate of [query, built]) {
+    if (!candidate) continue;
+    try {
+      const u = new URL(candidate);
+      const local = u.hostname === "localhost" || u.hostname === "127.0.0.1" || u.hostname === "[::1]" || u.hostname.endsWith(".localhost");
+      if (u.protocol === "wss:" || (u.protocol === "ws:" && local)) return u.href;
+    } catch {}
+    console.warn("[hive] ignoring invalid hub URL:", candidate);
+  }
+  return `${loc.protocol === "https:" ? "wss" : "ws"}://${loc.host}/ws`;
+}
+
 // --- Peer ID ---
 function getPeerSuffix() {
   let raw = localStorage.getItem("hive_peer_id");
@@ -63,8 +79,11 @@ let peerId = null;
 
 // --- State ---
 let model = "SmolLM2-1.7B-Instruct-q4f16_1-MLC";
-const WS_PROTO = window.location.protocol === "https:" ? "wss" : "ws";
-const HUB_URL = `${WS_PROTO}://${window.location.host}/ws`;
+const HUB_URL = resolveHubUrl(
+  new URLSearchParams(window.location.search).get("hub"),
+  import.meta.env.VITE_HUB_URL,
+  window.location,
+);
 let ws = null;
 let registered = false;
 let worker = null;
