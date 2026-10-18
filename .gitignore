@@ -2,3 +2,4 @@
 swarm-classifier/target/
 web/classifier/
 web/models/
+web/lean/

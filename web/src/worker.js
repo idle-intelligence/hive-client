@@ -1,4 +1,4 @@
-// Inference worker: SmolLM2-1.7B-Instruct on the lean engine (public/lean/).
+// Inference worker: SmolLM2-1.7B-Instruct on the lean engine (web/lean/).
 //
 //   page -> worker:  {type:'init'} | {type:'generate', task_id, system, messages, max_tokens}
 //   worker -> page:  {type:'init-progress', text, progress}
@@ -25,9 +25,9 @@ import { getModel } from "./lib/model-cache.js?v=2026-10-15-9";
 const EARLY = [];
 self.onmessage = (e) => EARLY.push(e);
 
-// The lean commit in public/lean/COMMIT; it is also the ?v= tag inside the
+// The lean commit in web/lean/COMMIT; it is also the ?v= tag inside the
 // threads build's own imports. scripts/ci.sh checks the two agree.
-const ENGINE_BUILD = "2f381ca";
+const ENGINE_BUILD = "6a4bb25";
 const LEAN_BASE = "../lean";
 
 const HF_GGUF = "https://huggingface.co/bartowski/SmolLM2-1.7B-Instruct-GGUF/resolve/1f03464768bfcc0319fc50da8ff5fb20b6417ba2";

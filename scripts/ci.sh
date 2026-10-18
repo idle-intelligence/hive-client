@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # Local CI: the steps a hosted workflow would run, from a fresh clone.
-# Needs: python3, rustup (reads swarm-classifier/rust-toolchain.toml), wasm-pack.
+# Needs: python3, rustup (reads swarm-classifier/rust-toolchain.toml), wasm-pack,
+# and what scripts/build-lean.sh needs.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 ./scripts/fetch-models.sh
 
-# The lean engine is committed as built files (scripts/build-lean.sh); check
-# them, and that the worker loads them with the same build tag.
-(cd web/lean && shasum -a 256 -c --quiet SHA256SUMS)
+# The lean engine, built from its pinned public llm-web commit; the worker
+# must load it with the same build tag.
+./scripts/build-lean.sh
 grep -qF "const ENGINE_BUILD = \"$(cat web/lean/COMMIT)\";" web/src/worker.js
 
 # Unit tests run on the host; the crate's .cargo/config.toml defaults to wasm32.
