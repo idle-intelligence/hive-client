@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Local CI: the steps a hosted workflow would run, from a fresh clone.
-# Needs: python3, rustup (reads swarm-classifier/rust-toolchain.toml), wasm-pack,
+# Needs: python3, rustup (reads swarm-classifier/ and drone/rust-toolchain.toml), wasm-pack,
 # and what scripts/build-lean.sh needs.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -15,6 +15,11 @@ grep -qF "const ENGINE_BUILD = \"$(cat web/lean/COMMIT)\";" web/src/worker.js
 # Unit tests run on the host; the crate's .cargo/config.toml defaults to wasm32.
 HOST=$(rustc -vV | sed -n 's/^host: //p')
 (cd swarm-classifier && cargo test --locked --target "$HOST")
+
+# The native drone runs the same lean commit as the page.
+(cd drone && cargo test --locked && cargo clippy --locked --all-targets -- -D warnings)
+LEAN_COMMIT=$(sed -n 's/^LEAN_COMMIT=//p' scripts/build-lean.sh)
+[ "$(grep -oE 'rev = "[0-9a-f]+"' drone/Cargo.toml | sort -u)" = "rev = \"$LEAN_COMMIT\"" ] || { echo "drone/Cargo.toml does not pin lean at $LEAN_COMMIT" >&2; exit 1; }
 
 # The classifier wasm and its JS glue, next to the page.
 (cd swarm-classifier && wasm-pack build --target web --release --out-dir ../web/classifier --out-name swarm_classifier)
