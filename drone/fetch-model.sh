@@ -7,11 +7,14 @@ cd "$(dirname "$0")"
 DEST=${MODEL_DIR:-models}
 mkdir -p "$DEST"
 
+# sha256sum on Linux, shasum on macOS.
+sha256() { { sha256sum "$1" 2>/dev/null || shasum -a 256 "$1"; } | cut -d' ' -f1; }
+
 fetch() { # url name sha256
   local f="$DEST/$2"
-  if [ -f "$f" ] && [ "$(shasum -a 256 "$f" | cut -d' ' -f1)" = "$3" ]; then return; fi
+  if [ -f "$f" ] && [ "$(sha256 "$f")" = "$3" ]; then return; fi
   curl -fL -o "$f" "$1"
-  [ "$(shasum -a 256 "$f" | cut -d' ' -f1)" = "$3" ] || { echo "checksum mismatch: $2" >&2; exit 1; }
+  [ "$(sha256 "$f")" = "$3" ] || { echo "checksum mismatch: $2" >&2; exit 1; }
 }
 
 GGUF=https://huggingface.co/bartowski/SmolLM2-1.7B-Instruct-GGUF/resolve/1f03464768bfcc0319fc50da8ff5fb20b6417ba2
