@@ -1,6 +1,6 @@
 // Inference worker: SmolLM2-1.7B-Instruct on the lean engine (web/lean/).
 //
-//   page -> worker:  {type:'init'} | {type:'generate', task_id, system, messages, max_tokens}
+//   page -> worker:  {type:'init'} | {type:'generate', task_id, temperature, system, messages, max_tokens}
 //   worker -> page:  {type:'init-progress', text, progress}
 //                    {type:'init-done', backend}
 //                    {type:'init-error', error}
@@ -112,6 +112,7 @@ async function init() {
 }
 
 const GEN_PARAMS = { temperature: 0.7, topK: 40, topP: 0.9, repetitionPenalty: 1.1 };
+// A task may carry its own temperature; 0 is greedy, so the same prompt gives the same output.
 
 async function generate(data) {
   if (!engine) {
@@ -125,12 +126,10 @@ async function generate(data) {
       null,
       true
     );
-    const params = {
-      ...GEN_PARAMS,
-      maxNewTokens: Math.min(data.max_tokens || 256, 512),
-      // Each drone samples differently, so the arbiter has distinct answers to pick from.
-      seed: Math.floor(Math.random() * 2 ** 32),
-    };
+    const params = { ...GEN_PARAMS, maxNewTokens: Math.min(data.max_tokens || 256, 512) };
+    if (typeof data.temperature === "number") params.temperature = data.temperature;
+    // Each drone samples differently, so the arbiter has distinct answers to pick from.
+    if (params.temperature > 0) params.seed = Math.floor(Math.random() * 2 ** 32);
     const start = performance.now();
     const text = await engine.generate(prompt, params);
     const elapsed = performance.now() - start;

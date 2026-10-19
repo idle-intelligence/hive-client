@@ -411,6 +411,7 @@ function handleTask(task) {
   worker.postMessage({
     type: "generate",
     task_id: task.task_id,
+    temperature: task.temperature,
     system: task.system,
     messages: task.messages,
     max_tokens: task.max_tokens,
