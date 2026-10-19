@@ -1,8 +1,9 @@
-// Inference worker: SmolLM2-1.7B-Instruct on the lean engine (web/lean/).
+// Inference worker: a small instruct model on the lean engine (web/lean/):
+// SmolLM2-1.7B with WebGPU, Qwen2.5-0.5B without.
 //
 //   page -> worker:  {type:'init'} | {type:'generate', task_id, temperature, system, messages, max_tokens}
 //   worker -> page:  {type:'init-progress', text, progress}
-//                    {type:'init-done', backend}
+//                    {type:'init-done', backend, model}
 //                    {type:'init-error', error}
 //                    {type:'generate-done', task_id, text, tokens, tok_s, inference_ms}
 //                    {type:'generate-error', task_id, error}
@@ -20,7 +21,7 @@
 // No top-level await: a module worker with a top-level await can drop
 // messages posted before it resolves. self.onmessage is wired first and
 // buffers into EARLY until the real handlers are installed.
-import { getModel } from "./lib/model-cache.js?v=2026-10-15-9";
+import { getModel } from "./lib/model-cache.js?v=2026-10-19-1";
 
 const EARLY = [];
 self.onmessage = (e) => EARLY.push(e);
@@ -30,15 +31,23 @@ self.onmessage = (e) => EARLY.push(e);
 const ENGINE_BUILD = "6a4bb25";
 const LEAN_BASE = "../lean";
 
-const HF_GGUF = "https://huggingface.co/bartowski/SmolLM2-1.7B-Instruct-GGUF/resolve/1f03464768bfcc0319fc50da8ff5fb20b6417ba2";
-const HF_BASE = "https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct/resolve/31b70e2e869a7173562077fd711b654946d38674";
-const MODEL = {
-  gguf: `${HF_GGUF}/SmolLM2-1.7B-Instruct-Q4_0.gguf`,
-  tokenizer: `${HF_BASE}/tokenizer.json`,
-  tokenizerCfg: `${HF_BASE}/tokenizer_config.json`,
+const SMOLLM2 = {
+  name: "SmolLM2-1.7B-Instruct-Q4_0",
+  gguf: "https://huggingface.co/bartowski/SmolLM2-1.7B-Instruct-GGUF/resolve/1f03464768bfcc0319fc50da8ff5fb20b6417ba2/SmolLM2-1.7B-Instruct-Q4_0.gguf",
+  tokenizer: "https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct/resolve/31b70e2e869a7173562077fd711b654946d38674/tokenizer.json",
+  tokenizerCfg: "https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct/resolve/31b70e2e869a7173562077fd711b654946d38674/tokenizer_config.json",
   cache: "hive-smollm2-1.7b-q4_0-v1",
   maxCtx: 2048,
 };
+const QWEN25 = {
+  name: "Qwen2.5-0.5B-Instruct-Q4_0",
+  gguf: "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/9217f5db79a29953eb74d5343926648285ec7e67/qwen2.5-0.5b-instruct-q4_0.gguf",
+  tokenizer: "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/resolve/7ae557604adf67be50417f59c2c2f167def9a775/tokenizer.json",
+  tokenizerCfg: "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/resolve/7ae557604adf67be50417f59c2c2f167def9a775/tokenizer_config.json",
+  cache: "hive-qwen2.5-0.5b-q4_0-v1",
+  maxCtx: 2048,
+};
+let MODEL = SMOLLM2;
 
 async function capabilities() {
   const caps = {
@@ -79,6 +88,8 @@ async function loadModule(which) {
 
 async function init() {
   const caps = await capabilities();
+  // The bigger model needs WebGPU; without it the smaller one fits the task timeout on the CPU.
+  MODEL = caps.hasAdapter ? SMOLLM2 : QWEN25;
   const candidates = [caps.hasAdapter && "webgpu", caps.threadsCapable && "threads", "single"].filter(Boolean);
   console.log(`[worker] lean ${ENGINE_BUILD}, backends to try: ${candidates.join(", ")}`);
 
@@ -101,7 +112,7 @@ async function init() {
       engine = await mod.Lean.load({ gguf: ggufBytes, tokenizer: tokenizerJson, maxCtx: MODEL.maxCtx, backend: c === "webgpu" ? "webgpu" : "cpu" });
       chatTemplate = mod.ChatTemplate.fromTokenizerConfig(tokenizerCfgJson);
       lean = mod;
-      self.postMessage({ type: "init-done", backend: c });
+      self.postMessage({ type: "init-done", backend: c, model: MODEL.name });
       return;
     } catch (e) {
       skipped.push(`${c}: ${e && e.message ? e.message : e}`);

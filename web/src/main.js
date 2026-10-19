@@ -1,6 +1,6 @@
-import { detectHardware, extractModelSize } from "./hardware.js?v=2026-10-15-9";
-import { createClassifier } from "./classifier.js?v=2026-10-15-9"
-import { HUB_URL as BUILT_HUB_URL } from "./config.js?v=2026-10-15-9";
+import { detectHardware, extractModelSize } from "./hardware.js?v=2026-10-19-1";
+import { createClassifier } from "./classifier.js?v=2026-10-19-1"
+import { HUB_URL as BUILT_HUB_URL } from "./config.js?v=2026-10-19-1";
 
 // --- DOM ---
 const hubStatus = document.getElementById("hub-status");
@@ -102,7 +102,7 @@ const peerSuffix = getPeerSuffix();
 let peerId = null;
 
 // --- State ---
-const model = "SmolLM2-1.7B-Instruct-Q4_0";
+let model = "language model"; // set to the loaded model's name when the worker is ready
 const HUB_URL = resolveHubUrl(
   new URLSearchParams(window.location.search).get("hub"),
   BUILT_HUB_URL,
@@ -156,7 +156,7 @@ function updateBadge() {
 // --- Web Worker (lazy) ---
 function initWorker() {
   if (worker) worker.terminate();
-  worker = new Worker(new URL("./worker.js?v=2026-10-15-9", import.meta.url), { type: "module" });
+  worker = new Worker(new URL("./worker.js?v=2026-10-19-1", import.meta.url), { type: "module" });
 
   worker.onmessage = (e) => {
     const msg = e.data;
@@ -173,6 +173,7 @@ function initWorker() {
     if (msg.type === "init-done") {
       progressBar.style.display = "none";
       workerReady = true;
+      model = msg.model;
       log(`[local] model ready (${msg.backend})`);
       updateTitle();
       register();
@@ -229,7 +230,7 @@ function joinSwarm() {
   initClassifier();
 
   // Full drone: classifier + LLM in parallel, on WebGPU or the CPU
-  log(`[local] loading ${model} + classifier...`);
+  log("[local] loading the language model + classifier...");
   updateTitle();
   initWorker();
   worker.postMessage({ type: "init" });
