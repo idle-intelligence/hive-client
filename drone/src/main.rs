@@ -155,12 +155,14 @@ fn serve(hub: &str, peer_id: &str, template: &ChatTemplate, engine: &mut impl Ge
         let Ok(text) = frame.to_text() else { continue };
         match serde_json::from_str::<HubMsg>(text) {
             Ok(HubMsg::Task(task)) => {
-                let reply = answer(&task, template, engine, random_u64());
+                let seed = random_u64();
+                let reply = answer(&task, template, engine, seed);
+                let name = format!("{} {} at temperature {}", task.task_type, task.task_id, params(&task, seed).temperature);
                 match &reply {
                     DroneMsg::Result { tokens, inference_ms, tok_s, .. } => {
-                        println!("[drone] {} {}: {tokens} tokens in {inference_ms} ms ({tok_s} tok/s)", task.task_type, task.task_id)
+                        println!("[drone] {name}: {tokens} tokens in {inference_ms} ms ({tok_s} tok/s)")
                     }
-                    DroneMsg::TaskFailed { reason, .. } => println!("[drone] {} {} failed: {reason}", task.task_type, task.task_id),
+                    DroneMsg::TaskFailed { reason, .. } => println!("[drone] {name} failed: {reason}"),
                     DroneMsg::Register { .. } => {}
                 }
                 ws.send(serde_json::to_string(&reply)?.into())?;
