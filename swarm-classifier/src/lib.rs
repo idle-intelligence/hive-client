@@ -49,6 +49,37 @@ struct ModelConfig {
     hidden_size: usize,
     num_labels: usize,
     id2label: HashMap<String, String>,
+    temperature_domain: f32,
+    temperature_sub: f32,
+}
+
+/// Domains in the model, and subs in each: the cells are an 8 by 8 table.
+const DOMAINS: usize = 8;
+const SUBS: usize = 8;
+
+fn softmax(logits: &[f32], temperature: f32) -> Vec<f32> {
+    let scaled: Vec<f32> = logits.iter().map(|l| l / temperature).collect();
+    let max = scaled.iter().cloned().fold(f32::NEG_INFINITY, f32::max);
+    let exps: Vec<f32> = scaled.iter().map(|l| (l - max).exp()).collect();
+    let sum: f32 = exps.iter().sum();
+    exps.into_iter().map(|e| e / sum).collect()
+}
+
+/// The 64 cell scores, domain-major: the score at `domain * 8 + sub` is
+/// p(domain) * p(sub | domain), the sub softmax taken over that domain's 8 subs.
+fn cell_scores(
+    domain_logits: &[f32],
+    sub_logits: &[f32],
+    temperature_domain: f32,
+    temperature_sub: f32,
+) -> Vec<f32> {
+    let domains = softmax(domain_logits, temperature_domain);
+    let mut scores = Vec::with_capacity(DOMAINS * SUBS);
+    for (d, p_domain) in domains.iter().enumerate() {
+        let subs = softmax(&sub_logits[d * SUBS..(d + 1) * SUBS], temperature_sub);
+        scores.extend(subs.iter().map(|p_sub| p_domain * p_sub));
+    }
+    scores
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -63,8 +94,12 @@ pub struct Classifier {
     model: BertModel,
     pooler_weight: Tensor,
     pooler_bias: Tensor,
-    classifier_weight: Tensor,
-    classifier_bias: Tensor,
+    domain_weight: Tensor,
+    domain_bias: Tensor,
+    sub_weight: Tensor,
+    sub_bias: Tensor,
+    temperature_domain: f32,
+    temperature_sub: f32,
     tokenizer: Tokenizer,
     device: Device,
     labels: Vec<String>,
@@ -97,6 +132,16 @@ impl Classifier {
         log(&format!("[classifier] Config parsed: hidden_size={}, num_labels={}",
             model_config.hidden_size, model_config.num_labels));
 
+        if model_config.num_labels != DOMAINS * SUBS {
+            return Err(to_error(format!(
+                "num_labels is {}, the cells are {DOMAINS} by {SUBS}",
+                model_config.num_labels
+            )));
+        }
+        if !(model_config.temperature_domain > 0.0 && model_config.temperature_sub > 0.0) {
+            return Err(to_error("temperature_domain and temperature_sub must be positive".to_string()));
+        }
+
         // Labels come from id2label, which must name every class.
         let mut label_pairs = Vec::with_capacity(model_config.id2label.len());
         for (k, v) in &model_config.id2label {
@@ -118,7 +163,14 @@ impl Classifier {
 
         // Parse full HuggingFace config for BERT
         log("[classifier] Parsing full BERT config...");
-        let bert_config: Config = serde_json::from_slice(config_bytes)
+        // The exported config leaves out layer_norm_eps and pad_token_id; BERT's defaults are 1e-12 and 0.
+        let mut bert_json: serde_json::Value = serde_json::from_slice(config_bytes)
+            .map_err(|e| to_error(format!("bert config parse error: {e}")))?;
+        if let Some(fields) = bert_json.as_object_mut() {
+            fields.entry("layer_norm_eps").or_insert(serde_json::json!(1e-12));
+            fields.entry("pad_token_id").or_insert(serde_json::json!(0));
+        }
+        let bert_config: Config = serde_json::from_value(bert_json)
             .map_err(|e| to_error(format!("bert config parse error: {e}")))?;
         log(&format!("[classifier] BERT config parsed: vocab_size={}, num_hidden_layers={}, num_attention_heads={}",
             bert_config.vocab_size, bert_config.num_hidden_layers, bert_config.num_attention_heads));
@@ -143,10 +195,14 @@ impl Classifier {
             .map_err(|e| to_error(format!("pooler weight missing or wrong shape: {e}")))?;
         let pooler_bias = vb.get(model_config.hidden_size, "bert.pooler.dense.bias")
             .map_err(|e| to_error(format!("pooler bias missing or wrong shape: {e}")))?;
-        let classifier_weight = vb.get(&[model_config.num_labels, model_config.hidden_size], "classifier.weight")
-            .map_err(|e| to_error(format!("classifier weight missing or wrong shape: {e}")))?;
-        let classifier_bias = vb.get(model_config.num_labels, "classifier.bias")
-            .map_err(|e| to_error(format!("classifier bias missing or wrong shape: {e}")))?;
+        let domain_weight = vb.get(&[DOMAINS, model_config.hidden_size], "domain_head.weight")
+            .map_err(|e| to_error(format!("domain head weight missing or wrong shape: {e}")))?;
+        let domain_bias = vb.get(DOMAINS, "domain_head.bias")
+            .map_err(|e| to_error(format!("domain head bias missing or wrong shape: {e}")))?;
+        let sub_weight = vb.get(&[DOMAINS * SUBS, model_config.hidden_size], "sub_head.weight")
+            .map_err(|e| to_error(format!("sub head weight missing or wrong shape: {e}")))?;
+        let sub_bias = vb.get(DOMAINS * SUBS, "sub_head.bias")
+            .map_err(|e| to_error(format!("sub head bias missing or wrong shape: {e}")))?;
 
         // Load tokenizer
         log("[classifier] Loading tokenizer...");
@@ -162,8 +218,12 @@ impl Classifier {
             model,
             pooler_weight,
             pooler_bias,
-            classifier_weight,
-            classifier_bias,
+            domain_weight,
+            domain_bias,
+            sub_weight,
+            sub_bias,
+            temperature_domain: model_config.temperature_domain,
+            temperature_sub: model_config.temperature_sub,
             tokenizer,
             device,
             labels,
@@ -171,7 +231,8 @@ impl Classifier {
     }
 
     /// Classify a single input string.
-    /// Returns JSON: { "scores": { "general": 0.03, "swarm": 0.97 }, "label": "swarm", "score": 0.97 }
+    /// Returns JSON: { "scores": { "world:geography": 0.96, ... 64 cells }, "label": "world:geography", "score": 0.96 }
+    /// where each score is p(domain) * p(sub | domain) and the label is the best cell.
     pub fn classify(&self, text: &str) -> Result<String, ClassifierError> {
         // Tokenize
         let encoding = self.tokenizer.encode(text, true)
@@ -201,18 +262,21 @@ impl Classifier {
             .broadcast_add(&self.pooler_bias)?
             .tanh()?;
 
-        // Classification head: linear layer
-        // Add batch dimension for matmul: [hidden_size] -> [1, hidden_size]
+        // Both heads: linear layers on the pooled vector
         let pooled_output = pooled_output.unsqueeze(0)?;  // [1, hidden_size]
 
-        let logits = pooled_output
-            .matmul(&self.classifier_weight.t()?)?  // [1, num_labels]
-            .squeeze(0)?  // [num_labels]
-            .broadcast_add(&self.classifier_bias)?;
+        let domain_logits: Vec<f32> = pooled_output
+            .matmul(&self.domain_weight.t()?)?
+            .squeeze(0)?
+            .broadcast_add(&self.domain_bias)?
+            .to_vec1()?;
+        let sub_logits: Vec<f32> = pooled_output
+            .matmul(&self.sub_weight.t()?)?
+            .squeeze(0)?
+            .broadcast_add(&self.sub_bias)?
+            .to_vec1()?;
 
-        // Softmax
-        let probs = candle_nn::ops::softmax(&logits, 0)?;
-        let probs_vec: Vec<f32> = probs.to_vec1()?;
+        let probs_vec = cell_scores(&domain_logits, &sub_logits, self.temperature_domain, self.temperature_sub);
 
         // Find best label
         let (best_idx, &best_score) = probs_vec.iter()
@@ -256,7 +320,7 @@ mod tests {
     const VOCAB_SIZE: usize = 100;
     const MAX_POSITION_EMBEDDINGS: usize = 32;
     const TYPE_VOCAB_SIZE: usize = 2;
-    const NUM_LABELS: usize = 4;
+    const NUM_LABELS: usize = 64;
 
     /// Generate a tiny BERT model in safetensors format
     fn generate_dummy_model() -> Vec<u8> {
@@ -331,9 +395,11 @@ mod tests {
         add_tensor("bert.pooler.dense.weight", &[HIDDEN_SIZE, HIDDEN_SIZE]);
         add_tensor("bert.pooler.dense.bias", &[HIDDEN_SIZE]);
 
-        // Classification head
-        add_tensor("classifier.weight", &[NUM_LABELS, HIDDEN_SIZE]);
-        add_tensor("classifier.bias", &[NUM_LABELS]);
+        // Domain and sub heads
+        add_tensor("domain_head.weight", &[8, HIDDEN_SIZE]);
+        add_tensor("domain_head.bias", &[8]);
+        add_tensor("sub_head.weight", &[NUM_LABELS, HIDDEN_SIZE]);
+        add_tensor("sub_head.bias", &[NUM_LABELS]);
 
         // Now build TensorViews from the stored data
         let tensor_views: Vec<(&str, TensorView)> = tensor_names.iter()
@@ -398,12 +464,11 @@ mod tests {
             "max_position_embeddings": MAX_POSITION_EMBEDDINGS,
             "type_vocab_size": TYPE_VOCAB_SIZE,
             "num_labels": NUM_LABELS,
-            "id2label": {
-                "0": "other",
-                "1": "swarm",
-                "2": "time",
-                "3": "weather"
-            },
+            "id2label": (0..64)
+                .map(|i| (i.to_string(), format!("d{}:s{}", i / 8, i % 8)))
+                .collect::<HashMap<_, _>>(),
+            "temperature_domain": 1.3,
+            "temperature_sub": 1.1,
             "hidden_act": "gelu",
             "hidden_dropout_prob": 0.1,
             "attention_probs_dropout_prob": 0.1,
@@ -435,14 +500,8 @@ mod tests {
             .expect("Failed to parse result JSON");
 
         // Verify structure
-        assert!(result.scores.contains_key("other"), "Missing 'other' in scores");
-        assert!(result.scores.contains_key("swarm"), "Missing 'swarm' in scores");
-        assert!(result.scores.contains_key("time"), "Missing 'time' in scores");
-        assert!(result.scores.contains_key("weather"), "Missing 'weather' in scores");
-        assert!(
-            result.label == "other" || result.label == "swarm" || result.label == "time" || result.label == "weather",
-            "Invalid label: {}", result.label
-        );
+        assert_eq!(result.scores.len(), 64);
+        assert!(result.scores.contains_key(&result.label), "Invalid label: {}", result.label);
         assert!(result.score > 0.0 && result.score <= 1.0, "Score out of range");
 
         // Verify scores sum to ~1.0 (softmax output)
@@ -500,12 +559,58 @@ mod tests {
     }
 
     #[test]
-    fn missing_classifier_head_fails() {
+    fn missing_domain_head_fails() {
         let err = load_error(
-            generate_dummy_model_without(&["classifier.weight", "classifier.bias"]),
+            generate_dummy_model_without(&["domain_head.weight", "domain_head.bias"]),
             generate_dummy_config(),
         );
-        assert!(err.contains("classifier"), "{err}");
+        assert!(err.contains("domain head"), "{err}");
+    }
+
+    #[test]
+    fn missing_sub_head_fails() {
+        let err = load_error(
+            generate_dummy_model_without(&["sub_head.weight", "sub_head.bias"]),
+            generate_dummy_config(),
+        );
+        assert!(err.contains("sub head"), "{err}");
+    }
+
+    #[test]
+    fn missing_temperature_fails() {
+        let mut config: serde_json::Value = serde_json::from_slice(&generate_dummy_config()).unwrap();
+        config.as_object_mut().unwrap().remove("temperature_sub");
+        let err = load_error(generate_dummy_model(), serde_json::to_vec(&config).unwrap());
+        assert!(err.contains("temperature_sub"), "{err}");
+    }
+
+    #[test]
+    fn a_single_head_model_is_refused() {
+        let mut config: serde_json::Value = serde_json::from_slice(&generate_dummy_config()).unwrap();
+        config["num_labels"] = serde_json::json!(4);
+        config["id2label"] = serde_json::json!({"0": "a", "1": "b", "2": "c", "3": "d"});
+        let err = load_error(generate_dummy_model(), serde_json::to_vec(&config).unwrap());
+        assert!(err.contains("num_labels"), "{err}");
+    }
+
+    #[test]
+    fn cell_scores_are_domain_times_sub_within_the_domain() {
+        // Domain 1 is the likely one; within it, sub 3 is the likely one.
+        let mut domain = vec![0.0f32; 8];
+        domain[1] = 4.0;
+        let mut sub = vec![0.0f32; 64];
+        sub[8 + 3] = 4.0;
+        let scores = cell_scores(&domain, &sub, 1.0, 1.0);
+        assert_eq!(scores.len(), 64);
+        assert!((scores.iter().sum::<f32>() - 1.0).abs() < 1e-5);
+        let best = scores.iter().enumerate().max_by(|a, b| a.1.partial_cmp(b.1).unwrap()).unwrap().0;
+        assert_eq!(best, 8 + 3);
+        // Each domain's block sums to that domain's probability.
+        let p_domain = softmax(&domain, 1.0);
+        for d in 0..8 {
+            let block: f32 = scores[d * 8..(d + 1) * 8].iter().sum();
+            assert!((block - p_domain[d]).abs() < 1e-5);
+        }
     }
 
     #[test]
@@ -537,6 +642,46 @@ mod tests {
         let result = classifier.classify("");
         assert!(result.is_ok(), "Empty input should not fail");
         println!("✓ Empty input handled correctly");
+    }
+
+    /// The Python reference (the exported model scored the way a runtime reads it) against this
+    /// classifier, on the same messages. Needs the exported model directory in HIVE_8X8_MODEL_DIR.
+    #[test]
+    fn real_model_agrees_with_the_python_reference() {
+        let dir = match std::env::var("HIVE_8X8_MODEL_DIR") {
+            Ok(d) => d,
+            Err(_) => {
+                println!("HIVE_8X8_MODEL_DIR is not set, skipping");
+                return;
+            }
+        };
+        let read = |name: &str| std::fs::read(format!("{dir}/{name}")).expect(name);
+        let classifier = Classifier::new(&read("model.safetensors"), &read("config.json"), &read("tokenizer.json"))
+            .expect("Failed to create classifier");
+
+        #[derive(Deserialize)]
+        struct Reference {
+            text: String,
+            cell: String,
+            score: f32,
+        }
+        let reference: Vec<Reference> = serde_json::from_str(include_str!("../tests/fixtures/cell_reference.json"))
+            .expect("fixture");
+
+        let mut same_cell = 0;
+        let mut worst_score_diff = 0.0f32;
+        for r in &reference {
+            let result: ClassificationResult = serde_json::from_str(&classifier.classify(&r.text).unwrap()).unwrap();
+            if result.label == r.cell {
+                same_cell += 1;
+            } else {
+                println!("cell differs on {:?}: rust {} {:.4}, python {} {:.4}", r.text, result.label, result.score, r.cell, r.score);
+            }
+            worst_score_diff = worst_score_diff.max((result.score - r.score).abs());
+        }
+        println!("same cell on {same_cell} of {}; largest score difference {worst_score_diff:.6}", reference.len());
+        assert_eq!(same_cell, reference.len());
+        assert!(worst_score_diff < 1e-3, "score differs by {worst_score_diff}");
     }
 
     #[test]
