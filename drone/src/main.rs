@@ -6,10 +6,12 @@
 //!
 //! Settings, as environment variables:
 //!   HUB_URL    the hub's websocket (default ws://127.0.0.1:8080/ws)
-//!   MODEL_DIR  where fetch-model.sh put the model files (default models)
+//!   MODEL_DIR  where fetch-model.sh put the model files: one .gguf and its
+//!              tokenizer.json and tokenizer_config.json (default models)
 //!   PEER_ID    the drone's name (default drone_ and 12 random hex digits)
 
 use std::error::Error;
+use std::path::{Path, PathBuf};
 use std::hash::{BuildHasher, RandomState};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -19,8 +21,6 @@ use lean_chat::{ChatTemplate, Message};
 use serde::{Deserialize, Serialize};
 use tungstenite::stream::MaybeTlsStream;
 
-const MODEL: &str = "SmolLM2-1.7B-Instruct-Q4_0";
-const MODEL_SIZE: &str = "1.7B";
 const MAX_CTX: u32 = 2048;
 const MAX_TOKENS: u32 = 512;
 const DEFAULT_SYSTEM: &str = "You are a helpful assistant.";
@@ -82,6 +82,39 @@ enum DroneMsg {
     },
 }
 
+/// The one .gguf in the directory.
+fn find_gguf(dir: &Path) -> Result<PathBuf, String> {
+    let mut found = Vec::new();
+    for entry in std::fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))? {
+        let path = entry.map_err(|e| e.to_string())?.path();
+        if path.extension().is_some_and(|x| x == "gguf") {
+            found.push(path);
+        }
+    }
+    match found.len() {
+        1 => Ok(found.remove(0)),
+        0 => Err(format!("no .gguf file in {}", dir.display())),
+        n => Err(format!("{n} .gguf files in {}, expected one", dir.display())),
+    }
+}
+
+/// The model's name and size as the hub shows them, from the file name (the
+/// lean engine exposes no GGUF metadata): "Qwen2.5-0.5B-Instruct-Q4_0.gguf"
+/// is "Qwen2.5-0.5B-Instruct-Q4_0" of size "0.5B". The size is the first
+/// dash-separated part like 1.7B or 360M, or "" when there is none.
+fn model_identity(gguf: &Path) -> (String, String) {
+    let name = gguf.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let size = name
+        .split('-')
+        .find(|p| {
+            let digits = p.trim_end_matches(['B', 'M', 'b', 'm']);
+            digits.len() < p.len() && p.len() - digits.len() == 1 && !digits.is_empty() && digits.chars().all(|c| c.is_ascii_digit() || c == '.')
+        })
+        .map(str::to_uppercase)
+        .unwrap_or_default();
+    (name, size)
+}
+
 /// Text in, text and its token count out.
 trait Generate {
     fn generate(&mut self, prompt: &str, params: &GenParams) -> Result<(String, usize), String>;
@@ -137,15 +170,15 @@ fn random_u64() -> u64 {
 }
 
 /// One connection to the hub, until it drops.
-fn serve(hub: &str, peer_id: &str, template: &ChatTemplate, engine: &mut impl Generate) -> Result<(), Box<dyn Error>> {
+fn serve(hub: &str, peer_id: &str, model: &(String, String), template: &ChatTemplate, engine: &mut impl Generate) -> Result<(), Box<dyn Error>> {
     let (mut ws, _) = tungstenite::connect(hub)?;
     if let MaybeTlsStream::Plain(stream) = ws.get_ref() {
         stream.set_read_timeout(Some(SILENCE))?;
     }
     let register = DroneMsg::Register {
         peer_id: peer_id.to_string(),
-        model: MODEL.to_string(),
-        model_size: MODEL_SIZE.to_string(),
+        model: model.0.clone(),
+        model_size: model.1.clone(),
         capabilities: vec!["answerer".to_string()],
     };
     ws.send(serde_json::to_string(&register)?.into())?;
@@ -178,18 +211,20 @@ fn main() -> Result<(), Box<dyn Error>> {
     let dir = std::env::var("MODEL_DIR").unwrap_or_else(|_| "models".to_string());
     let peer_id = std::env::var("PEER_ID").unwrap_or_else(|_| format!("drone_{:012x}", random_u64() >> 16));
 
+    let gguf = find_gguf(Path::new(&dir))?;
+    let model = model_identity(&gguf);
     let template = lean_chat::read_chat_template(&format!("{dir}/tokenizer_config.json"))?;
     let start = Instant::now();
     let mut engine = pollster::block_on(Lean::load(LoadOptions {
-        gguf: GgufSource::Path(format!("{dir}/{MODEL}.gguf")),
+        gguf: GgufSource::Path(gguf.to_string_lossy().into_owned()),
         tokenizer: TokenizerSource::Path(format!("{dir}/tokenizer.json")),
         max_ctx: MAX_CTX,
         backend: Backend::Auto,
     }))?;
-    println!("[drone] {MODEL} loaded on {} in {} ms", engine.backend(), start.elapsed().as_millis());
+    println!("[drone] {} loaded on {} in {} ms", model.0, engine.backend(), start.elapsed().as_millis());
 
     loop {
-        if let Err(e) = serve(&hub, &peer_id, &template, &mut engine) {
+        if let Err(e) = serve(&hub, &peer_id, &model, &template, &mut engine) {
             println!("[drone] hub connection lost: {e}");
         }
         println!("[drone] reconnecting in {} s", RECONNECT.as_secs());
@@ -207,8 +242,8 @@ mod tests {
     fn register_is_what_the_hub_reads() {
         let msg = DroneMsg::Register {
             peer_id: "drone_0123456789ab".to_string(),
-            model: MODEL.to_string(),
-            model_size: MODEL_SIZE.to_string(),
+            model: "SmolLM2-1.7B-Instruct-Q4_0".to_string(),
+            model_size: "1.7B".to_string(),
             capabilities: vec!["answerer".to_string()],
         };
         assert_eq!(
@@ -235,6 +270,29 @@ mod tests {
             reason: "out of memory".to_string(),
         };
         assert_eq!(serde_json::to_string(&failed).unwrap(), r#"{"type":"task_failed","task_id":"t1","reason":"out of memory"}"#);
+    }
+
+    #[test]
+    fn model_name_and_size_come_from_the_file_name() {
+        let id = |f: &str| model_identity(Path::new(f));
+        assert_eq!(id("models/SmolLM2-1.7B-Instruct-Q4_0.gguf"), ("SmolLM2-1.7B-Instruct-Q4_0".to_string(), "1.7B".to_string()));
+        assert_eq!(id("Qwen2.5-0.5B-Instruct-Q4_0.gguf"), ("Qwen2.5-0.5B-Instruct-Q4_0".to_string(), "0.5B".to_string()));
+        assert_eq!(id("SmolLM2-360m-Instruct.gguf").1, "360M");
+        assert_eq!(id("model.gguf"), ("model".to_string(), String::new()));
+    }
+
+    #[test]
+    fn loads_exactly_one_gguf() {
+        let dir = std::env::temp_dir().join(format!("hive-drone-test-{}", random_u64()));
+        std::fs::create_dir_all(&dir).unwrap();
+        assert!(find_gguf(&dir).unwrap_err().starts_with("no .gguf"));
+        std::fs::write(dir.join("tokenizer.json"), "{}").unwrap();
+        std::fs::write(dir.join("a.gguf"), "").unwrap();
+        assert_eq!(find_gguf(&dir).unwrap(), dir.join("a.gguf"));
+        std::fs::write(dir.join("b.gguf"), "").unwrap();
+        assert!(find_gguf(&dir).unwrap_err().starts_with("2 .gguf"));
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert!(find_gguf(&dir).is_err());
     }
 
     fn hub_task(temperature: &str) -> String {
