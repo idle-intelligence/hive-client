@@ -1,6 +1,6 @@
-import { detectHardware, extractModelSize } from "./hardware.js?v=2026-10-24-1";
-import { createClassifier } from "./classifier.js?v=2026-10-24-1"
-import { HUB_URL as BUILT_HUB_URL } from "./config.js?v=2026-10-24-1";
+import { detectHardware, extractModelSize } from "./hardware.js?v=2026-10-24-2";
+import { createClassifier } from "./classifier.js?v=2026-10-24-2"
+import { HUB_URL as BUILT_HUB_URL } from "./config.js?v=2026-10-24-2";
 
 // --- DOM ---
 const hubStatus = document.getElementById("hub-status");
@@ -156,7 +156,7 @@ function updateBadge() {
 // --- Web Worker (lazy) ---
 function initWorker() {
   if (worker) worker.terminate();
-  worker = new Worker(new URL("./worker.js?v=2026-10-24-1", import.meta.url), { type: "module" });
+  worker = new Worker(new URL("./worker.js?v=2026-10-24-2", import.meta.url), { type: "module" });
 
   worker.onmessage = (e) => {
     const msg = e.data;
@@ -442,7 +442,8 @@ async function runClassifyTask(task) {
   ws.send(JSON.stringify({
     type: 'result',
     task_id: task.task_id,
-    text: JSON.stringify(result),
+    // The hub reads the best cell and its score; the 64 scores would pass its 2000-character limit.
+    text: JSON.stringify({ label: result.label, score: result.score }),
     tokens: 0,
     tok_s: 0,
     inference_ms: result.inference_ms || 0,
