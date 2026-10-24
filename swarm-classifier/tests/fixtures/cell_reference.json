@@ -2,1961 +2,1961 @@
  {
   "text": "show me an example of a feature extraction technique",
   "cell": "craft:ai",
-  "score": 0.96552
+  "score": 0.8934
  },
  {
   "text": "can you explain how machine translation models are built?",
   "cell": "craft:ai",
-  "score": 0.97285
+  "score": 0.78721
  },
  {
   "text": "What is the role of a data preprocessing step in machine learning?",
   "cell": "craft:ai",
-  "score": 0.97959
+  "score": 0.75332
  },
  {
   "text": "Machine learning algorithms rely on mathematical models.",
   "cell": "craft:ai",
-  "score": 0.97627
+  "score": 0.57223
  },
  {
   "text": "How does a machine learning algorithm work?",
   "cell": "craft:ai",
-  "score": 0.97795
+  "score": 0.72049
  },
  {
   "text": "A group of designers has created a new app that uses machine learning to help users manage their time better.",
-  "cell": "craft:ai",
-  "score": 0.55967
+  "cell": "craft:design",
+  "score": 0.5362
  },
  {
   "text": "Gothic cathedrals",
   "cell": "craft:architecture",
-  "score": 0.9841
+  "score": 0.36566
  },
  {
   "text": "What's the deal with flying buttresses in buildings?",
   "cell": "craft:architecture",
-  "score": 0.98413
+  "score": 0.641
  },
  {
   "text": "How do architects create unique residential spaces?",
   "cell": "craft:architecture",
-  "score": 0.98157
+  "score": 0.66466
  },
  {
   "text": "How do cultural buildings reflect local traditions?",
   "cell": "craft:architecture",
-  "score": 0.96773
+  "score": 0.42839
  },
  {
   "text": "What's the significance of architectural elements in cultural buildings?",
   "cell": "craft:architecture",
-  "score": 0.98185
+  "score": 0.66036
  },
  {
   "text": "how do they construct skyscrapers",
   "cell": "craft:architecture",
-  "score": 0.98194
+  "score": 0.57441
  },
  {
   "text": "flavor combinations for a delicious meal",
   "cell": "craft:cooking",
-  "score": 0.94331
+  "score": 0.66861
  },
  {
   "text": "Is it better to sauté or fry?",
   "cell": "craft:cooking",
-  "score": 0.91529
+  "score": 0.49237
  },
  {
   "text": "Tell me how to make a delicious homemade chicken salad dressing.",
   "cell": "craft:cooking",
-  "score": 0.97961
+  "score": 0.81342
  },
  {
   "text": "flavorful stir-fry recipe",
   "cell": "craft:cooking",
-  "score": 0.97258
+  "score": 0.82295
  },
  {
   "text": "Can u give me a quick recipe for tacos?",
   "cell": "craft:cooking",
-  "score": 0.97592
+  "score": 0.70379
  },
  {
   "text": "Tell me how to make a perfect risotto.",
   "cell": "craft:cooking",
-  "score": 0.97396
+  "score": 0.82055
  },
  {
   "text": "How do I choose the right fonts for a business logo?",
   "cell": "craft:design",
-  "score": 0.98108
+  "score": 0.83933
  },
  {
   "text": "How can I enhance the visual appeal of my product packaging?",
   "cell": "craft:design",
-  "score": 0.96869
+  "score": 0.71067
  },
  {
   "text": "What are some techniques for creating compelling visual content?",
   "cell": "craft:design",
-  "score": 0.95677
+  "score": 0.56161
  },
  {
   "text": "can you explain kerning in typography",
   "cell": "craft:design",
-  "score": 0.98151
+  "score": 0.80875
  },
  {
   "text": "What's the role of visual aesthetics in product development?",
   "cell": "craft:design",
-  "score": 0.97982
+  "score": 0.61222
  },
  {
   "text": "tell me about the importance of color contrast",
   "cell": "craft:design",
-  "score": 0.96249
+  "score": 0.45548
  },
  {
   "text": "can you show me how to refurbish a vintage mirror?",
   "cell": "craft:diy",
-  "score": 0.91533
+  "score": 0.77199
  },
  {
   "text": "how to fix a leaky faucet in the shower",
   "cell": "craft:diy",
-  "score": 0.97886
+  "score": 0.83165
  },
  {
   "text": "how can I make a bird feeder from scratch?",
-  "cell": "craft:diy",
-  "score": 0.9695
+  "cell": "life:home",
+  "score": 0.47431
  },
  {
   "text": "Show me how to make a wooden table.",
   "cell": "craft:diy",
-  "score": 0.98118
+  "score": 0.86132
  },
  {
   "text": "Build a wooden table step-by-step",
   "cell": "craft:diy",
-  "score": 0.98293
+  "score": 0.78224
  },
  {
   "text": "Tell me how to fix a broken chair arm.",
   "cell": "craft:diy",
-  "score": 0.97863
+  "score": 0.58356
  },
  {
   "text": "How do aerospace engineers use mathematical models to design spacecraft?",
   "cell": "craft:engineering",
-  "score": 0.89295
+  "score": 0.78276
  },
  {
   "text": "Explain the suspension bridge design principles?",
   "cell": "craft:engineering",
-  "score": 0.97423
+  "score": 0.90589
  },
  {
   "text": "What is the difference between a generator and a motor?",
   "cell": "craft:engineering",
-  "score": 0.95077
+  "score": 0.75202
  },
  {
   "text": "How do engineers use materials science to develop new materials with improved properties?",
-  "cell": "craft:engineering",
-  "score": 0.95075
+  "cell": "matter:materials",
+  "score": 0.45847
  },
  {
   "text": "How do mechanical engineers apply mathematical concepts to the design of efficient engines?",
   "cell": "craft:engineering",
-  "score": 0.97861
+  "score": 0.84283
  },
  {
   "text": "How do you calculate bridge stability?",
   "cell": "craft:engineering",
-  "score": 0.95292
+  "score": 0.90638
  },
  {
   "text": "Should I upgrade to an SSD or HDD?",
   "cell": "craft:hardware",
-  "score": 0.97889
+  "score": 0.87594
  },
  {
   "text": "How can I improve the efficiency of a transistor?",
   "cell": "craft:hardware",
-  "score": 0.95517
+  "score": 0.92159
  },
  {
   "text": "What's the difference between DDR3 and DDR4 RAM?",
   "cell": "craft:hardware",
-  "score": 0.97655
+  "score": 0.91233
  },
  {
   "text": "How can I test if my hard drive is failing?",
   "cell": "craft:hardware",
-  "score": 0.95317
+  "score": 0.76536
  },
  {
   "text": "My computer is making a lot of static noise. What's wrong?",
   "cell": "craft:hardware",
-  "score": 0.96855
+  "score": 0.76028
  },
  {
   "text": "I need advice on building a computer",
   "cell": "craft:hardware",
-  "score": 0.97571
+  "score": 0.9393
  },
  {
   "text": "Which programming language is best for data science?",
   "cell": "craft:software",
-  "score": 0.97827
+  "score": 0.87666
  },
  {
   "text": "Refactor the message queue logic.",
   "cell": "craft:software",
-  "score": 0.97376
+  "score": 0.92819
  },
  {
   "text": "What are the benefits of using Flutter widgets?",
   "cell": "craft:software",
-  "score": 0.6935
+  "score": 0.97074
  },
  {
   "text": "Why use Puppeteer over other web scraping tools?",
-  "cell": "craft:ai",
-  "score": 0.73701
+  "cell": "craft:software",
+  "score": 0.94748
  },
  {
   "text": "regex patterns for matching phone numbers",
   "cell": "craft:software",
-  "score": 0.98069
+  "score": 0.90297
  },
  {
   "text": "need code help",
-  "cell": "craft:software",
-  "score": 0.64915
+  "cell": "swarm:other",
+  "score": 0.56072
  },
  {
   "text": "What strategies should I use for successful salary negotiations?",
   "cell": "life:career",
-  "score": 0.96702
+  "score": 0.91954
  },
  {
   "text": "How do I find the right workplace wellness programs?",
   "cell": "life:career",
-  "score": 0.98264
+  "score": 0.88539
  },
  {
   "text": "how to find job opportunities in academia",
   "cell": "life:career",
-  "score": 0.971
+  "score": 0.91941
  },
  {
   "text": "transition from a different industry to finance",
   "cell": "life:money",
-  "score": 0.88021
+  "score": 0.7345
  },
  {
   "text": "what should i include in a job application",
   "cell": "life:career",
-  "score": 0.98379
+  "score": 0.93653
  },
  {
   "text": "what are some tips for job hunting in a recession",
   "cell": "life:career",
-  "score": 0.97273
+  "score": 0.73794
  },
  {
   "text": "Mental toughness tips?",
-  "cell": "life:fitness",
-  "score": 0.84339
+  "cell": "mind:psychology",
+  "score": 0.48432
  },
  {
   "text": "How can I track my progress in periodization training?",
-  "cell": "life:fitness",
-  "score": 0.60192
+  "cell": "life:health",
+  "score": 0.43072
  },
  {
   "text": "Can I do rowing ergometer exercises at home?",
   "cell": "life:fitness",
-  "score": 0.87132
+  "score": 0.90742
  },
  {
   "text": "Pull-up bar height affects grip strength.",
   "cell": "life:fitness",
-  "score": 0.95907
+  "score": 0.42235
  },
  {
   "text": "HIIT training plan?",
   "cell": "life:fitness",
-  "score": 0.97973
+  "score": 0.90419
  },
  {
   "text": "Marathon prep?",
   "cell": "life:fitness",
-  "score": 0.96432
+  "score": 0.91121
  },
  {
   "text": "which fruits are high in protein and can be added to smoothies?",
   "cell": "life:food",
-  "score": 0.97194
+  "score": 0.84316
  },
  {
   "text": "plant-based diets",
   "cell": "life:food",
-  "score": 0.96653
+  "score": 0.76766
  },
  {
   "text": "Why is portion control important?",
-  "cell": "craft:engineering",
-  "score": 0.3782
+  "cell": "life:food",
+  "score": 0.68743
  },
  {
   "text": "What are the long-term health benefits of a paleo diet?",
-  "cell": "life:food",
-  "score": 0.97848
+  "cell": "life:health",
+  "score": 0.5198
  },
  {
   "text": "I'm finding it harder to meet my protein needs with just spinach.",
   "cell": "life:food",
-  "score": 0.97156
+  "score": 0.80998
  },
  {
   "text": "why is it important to eat before a run?",
-  "cell": "life:food",
-  "score": 0.9662
+  "cell": "life:fitness",
+  "score": 0.43682
  },
  {
   "text": "symptoms of high blood pressure",
   "cell": "life:health",
-  "score": 0.97539
+  "score": 0.89145
  },
  {
   "text": "What are some ways to reduce anxiety?",
-  "cell": "mind:psychology",
-  "score": 0.97717
+  "cell": "life:health",
+  "score": 0.74638
  },
  {
   "text": "What are the benefits of getting regular sleep?",
   "cell": "life:health",
-  "score": 0.98224
+  "score": 0.92832
  },
  {
   "text": "why is my heart rate always high?",
   "cell": "life:health",
-  "score": 0.9681
+  "score": 0.80399
  },
  {
   "text": "How does medication affect my sleep?",
   "cell": "life:health",
-  "score": 0.97559
+  "score": 0.91009
  },
  {
   "text": "How often should I check my blood pressure?",
   "cell": "life:health",
-  "score": 0.97721
+  "score": 0.90534
  },
  {
   "text": "where can I buy blackout curtains",
   "cell": "life:home",
-  "score": 0.98588
+  "score": 0.57149
  },
  {
   "text": "how to maintain my lawn",
   "cell": "life:home",
-  "score": 0.8705
+  "score": 0.80375
  },
  {
   "text": "how to treat persistent dampness",
-  "cell": "life:health",
-  "score": 0.9514
+  "cell": "craft:diy",
+  "score": 0.73525
  },
  {
   "text": "I'm thinking of getting a new roof installed.",
-  "cell": "life:home",
-  "score": 0.973
+  "cell": "craft:diy",
+  "score": 0.76987
  },
  {
   "text": "sheer curtains vs blackout options for bedroom light control",
   "cell": "life:home",
-  "score": 0.98754
+  "score": 0.66906
  },
  {
   "text": "i found a good spot for under-bed storage",
   "cell": "life:home",
-  "score": 0.96974
+  "score": 0.48881
  },
  {
   "text": "I'm feeling conflicted, can you help me make a decision?",
-  "cell": "mind:psychology",
-  "score": 0.69958
+  "cell": "life:relationships",
+  "score": 0.52516
  },
  {
   "text": "What factors influence our self-perception over time?",
-  "cell": "mind:cognition",
-  "score": 0.90806
+  "cell": "mind:psychology",
+  "score": 0.5828
  },
  {
   "text": "i'm trying to understand what it means to be authentic in a society that prizes conformity",
-  "cell": "life:money",
-  "score": 0.34619
+  "cell": "life:identity",
+  "score": 0.30049
  },
  {
   "text": "What's your purpose in life?",
   "cell": "life:identity",
-  "score": 0.97722
+  "score": 0.43784
  },
  {
   "text": "I'm not sure if I'm making the right decisions.",
-  "cell": "mind:ethics",
-  "score": 0.80238
+  "cell": "life:identity",
+  "score": 0.46278
  },
  {
   "text": "Explain how I can better understand my personal values.",
   "cell": "life:identity",
-  "score": 0.98532
+  "score": 0.63157
  },
  {
   "text": "What's zero-based budgeting all about?",
   "cell": "life:money",
-  "score": 0.96893
+  "score": 0.85737
  },
  {
   "text": "Tell me about compound interest growth charts!",
   "cell": "life:money",
-  "score": 0.88182
+  "score": 0.72235
  },
  {
   "text": "how to invest in international markets",
   "cell": "life:money",
-  "score": 0.95703
+  "score": 0.5983
  },
  {
   "text": "risk management techniques in investment portfolios",
   "cell": "life:money",
-  "score": 0.55931
+  "score": 0.74139
  },
  {
   "text": "How can I optimize my tax deductions effectively?",
   "cell": "life:money",
-  "score": 0.96933
+  "score": 0.90162
  },
  {
   "text": "401k contribution guidelines",
   "cell": "life:money",
-  "score": 0.28529
+  "score": 0.86354
  },
  {
   "text": "I'm struggling with how to handle my partner's infidelity, and it's affecting our entire relationship.",
   "cell": "life:relationships",
-  "score": 0.98441
+  "score": 0.90308
  },
  {
   "text": "My friend has been distant lately, and I'm starting to wonder if something might be bothering her.",
   "cell": "life:relationships",
-  "score": 0.9608
+  "score": 0.87352
  },
  {
   "text": "It's amazing how much my friendship with my childhood best friend has evolved over the years.",
   "cell": "life:relationships",
-  "score": 0.98397
+  "score": 0.88702
  },
  {
   "text": "I'm feeling stuck in my friendship with my ex-boyfriend, and it's affecting my social life.",
   "cell": "life:relationships",
-  "score": 0.98346
+  "score": 0.91037
  },
  {
   "text": "Can we still be friends after a breakup?",
   "cell": "life:relationships",
-  "score": 0.9804
+  "score": 0.91662
  },
  {
   "text": "how to throw a fun family gathering",
   "cell": "life:relationships",
-  "score": 0.9801
+  "score": 0.91165
  },
  {
   "text": "What are the effects of a supernova on planetary systems?",
   "cell": "matter:astronomy",
-  "score": 0.97806
+  "score": 0.89756
  },
  {
   "text": "Tell me about the life cycle of stars.",
   "cell": "matter:astronomy",
-  "score": 0.97969
+  "score": 0.90355
  },
  {
   "text": "moon phases explained",
   "cell": "matter:astronomy",
-  "score": 0.95719
+  "score": 0.85423
  },
  {
   "text": "What is the role of dark matter?",
-  "cell": "matter:astronomy",
-  "score": 0.89485
+  "cell": "matter:physics",
+  "score": 0.63211
  },
  {
   "text": "Can you show me a photo of the cosmic microwave background?",
   "cell": "matter:astronomy",
-  "score": 0.98019
+  "score": 0.70945
  },
  {
   "text": "Can you show me images of interstellar dust?",
   "cell": "matter:astronomy",
-  "score": 0.94551
+  "score": 0.79685
  },
  {
   "text": "Explain the impact of environmental factors on cell division.",
   "cell": "matter:biology",
-  "score": 0.98424
+  "score": 0.91558
  },
  {
   "text": "Cell replication studies",
   "cell": "matter:biology",
-  "score": 0.98048
+  "score": 0.84192
  },
  {
   "text": "Can you explain the concept of cellular respiration?",
   "cell": "matter:biology",
-  "score": 0.98208
+  "score": 0.92133
  },
  {
   "text": "which types of cells undergo meiosis?",
   "cell": "matter:biology",
-  "score": 0.9818
+  "score": 0.86817
  },
  {
   "text": "How does the Golgi apparatus modify proteins for secretion?",
   "cell": "matter:biology",
-  "score": 0.93564
+  "score": 0.90383
  },
  {
   "text": "Is cell division a biological process?",
   "cell": "matter:biology",
-  "score": 0.98548
+  "score": 0.83787
  },
  {
   "text": "Why do acids and bases react with each other?",
   "cell": "matter:chemistry",
-  "score": 0.97119
+  "score": 0.86079
  },
  {
   "text": "what is an ionic bond explained",
   "cell": "matter:chemistry",
-  "score": 0.97633
+  "score": 0.87679
  },
  {
   "text": "How do you separate isotopes?",
   "cell": "matter:chemistry",
-  "score": 0.96133
+  "score": 0.81036
  },
  {
   "text": "What is a molecular formula?",
   "cell": "matter:chemistry",
-  "score": 0.97418
+  "score": 0.814
  },
  {
   "text": "How does solvent polarity affect solubility?",
   "cell": "matter:chemistry",
-  "score": 0.95583
+  "score": 0.85588
  },
  {
   "text": "How do metals react with acids?",
   "cell": "matter:chemistry",
-  "score": 0.95833
+  "score": 0.8578
  },
  {
   "text": "Gasoline still dominates the transportation sector.",
-  "cell": "matter:energy",
-  "score": 0.81124
+  "cell": "society:economics",
+  "score": 0.57365
  },
  {
   "text": "which solar tracker system is most effective for tracking the sun accurately?",
   "cell": "matter:astronomy",
-  "score": 0.80358
+  "score": 0.28877
  },
  {
   "text": "Nuclear reactors generate electricity through nuclear fission.",
   "cell": "matter:energy",
-  "score": 0.98196
+  "score": 0.62109
  },
  {
   "text": "what are the challenges of maintaining nuclear reactor cooling systems?",
   "cell": "matter:energy",
-  "score": 0.97207
+  "score": 0.3743
  },
  {
   "text": "can supercapacitors store enough power for a full day?",
   "cell": "matter:energy",
-  "score": 0.72692
+  "score": 0.39079
  },
  {
   "text": "Solar panel efficiency is really improving.",
   "cell": "matter:energy",
-  "score": 0.9804
+  "score": 0.70738
  },
  {
   "text": "How do genetic mutations cause diseases?",
   "cell": "matter:genetics",
-  "score": 0.9869
+  "score": 0.70709
  },
  {
   "text": "How do viruses affect gene expression?",
   "cell": "matter:genetics",
-  "score": 0.98373
+  "score": 0.63153
  },
  {
   "text": "Discuss the role of genes in determining susceptibility to certain diseases.",
   "cell": "matter:genetics",
-  "score": 0.98176
+  "score": 0.55525
  },
  {
   "text": "what are the causes of genetic variation",
   "cell": "matter:genetics",
-  "score": 0.9866
+  "score": 0.71866
  },
  {
   "text": "Can you explain the process of DNA replication in detail?",
   "cell": "matter:genetics",
-  "score": 0.9851
+  "score": 0.53078
  },
  {
   "text": "What are the fundamental differences between cellular and genetic inheritance?",
   "cell": "matter:genetics",
-  "score": 0.98474
+  "score": 0.69257
  },
  {
   "text": "Show me pictures of various minerals.",
-  "cell": "matter:geology",
-  "score": 0.97571
+  "cell": "matter:materials",
+  "score": 0.31001
  },
  {
   "text": "what are the signs of a magma chamber",
   "cell": "matter:geology",
-  "score": 0.98269
+  "score": 0.7816
  },
  {
   "text": "How can we predict the location of future earthquakes?",
   "cell": "matter:geology",
-  "score": 0.98511
+  "score": 0.77755
  },
  {
   "text": "diamond quality assessment",
   "cell": "matter:materials",
-  "score": 0.23719
+  "score": 0.52422
  },
  {
   "text": "can we predict volcanic eruptions",
   "cell": "matter:geology",
-  "score": 0.98565
+  "score": 0.70837
  },
  {
   "text": "volcanic rock types",
   "cell": "matter:geology",
-  "score": 0.98466
+  "score": 0.70116
  },
  {
   "text": "doping techniques for III-V semiconductors",
-  "cell": "matter:materials",
-  "score": 0.98099
+  "cell": "craft:hardware",
+  "score": 0.30845
  },
  {
   "text": "ferroelectric properties in technology",
   "cell": "matter:materials",
-  "score": 0.51583
+  "score": 0.25485
  },
  {
   "text": "tell me about the properties of semiconductors",
   "cell": "matter:materials",
-  "score": 0.98182
+  "score": 0.45573
  },
  {
   "text": "How does the electronic structure of a material change with changes in its crystal structure?",
-  "cell": "matter:materials",
-  "score": 0.91492
+  "cell": "matter:chemistry",
+  "score": 0.61615
  },
  {
   "text": "Is there a material that can change its properties when heated?",
   "cell": "matter:materials",
-  "score": 0.57068
+  "score": 0.63796
  },
  {
   "text": "metallic applications: where do we use them?",
   "cell": "matter:materials",
-  "score": 0.97303
+  "score": 0.62291
  },
  {
   "text": "How do forces such as friction and air resistance affect the motion of objects?",
   "cell": "matter:physics",
-  "score": 0.98234
+  "score": 0.80863
  },
  {
   "text": "can you explain the principles of quantum mechanics?",
   "cell": "matter:physics",
-  "score": 0.97387
+  "score": 0.73152
  },
  {
   "text": "What are the fundamental forces that shape the universe?",
-  "cell": "matter:physics",
-  "score": 0.57103
+  "cell": "matter:astronomy",
+  "score": 0.69194
  },
  {
   "text": "What role does momentum play in billiard balls?",
   "cell": "matter:physics",
-  "score": 0.67613
+  "score": 0.66869
  },
  {
   "text": "How does light travel in a vacuum?",
   "cell": "matter:physics",
-  "score": 0.97965
+  "score": 0.8923
  },
  {
   "text": "How can we observe neutron behavior in experiments?",
-  "cell": "matter:chemistry",
-  "score": 0.60131
+  "cell": "matter:physics",
+  "score": 0.67933
  },
  {
   "text": "Can relaxation techniques improve cognitive abilities?",
-  "cell": "mind:cognition",
-  "score": 0.92223
+  "cell": "life:health",
+  "score": 0.38258
  },
  {
   "text": "what are the effects of confirmation bias?",
-  "cell": "mind:cognition",
-  "score": 0.5215
+  "cell": "mind:psychology",
+  "score": 0.68752
  },
  {
   "text": "How does exercise affect brain function?",
-  "cell": "mind:cognition",
-  "score": 0.50805
+  "cell": "life:health",
+  "score": 0.33483
  },
  {
   "text": "what strategies can be used to improve memory recall?",
   "cell": "mind:cognition",
-  "score": 0.98022
+  "score": 0.53333
  },
  {
   "text": "How does cognitive psychology contribute to understanding cognitive biases?",
-  "cell": "mind:cognition",
-  "score": 0.97129
+  "cell": "mind:psychology",
+  "score": 0.59889
  },
  {
   "text": "Can we improve perceptual skills?",
   "cell": "mind:cognition",
-  "score": 0.97741
+  "score": 0.52103
  },
  {
   "text": "The limits of artificial thought",
-  "cell": "mind:consciousness",
-  "score": 0.97248
+  "cell": "mind:philosophy",
+  "score": 0.37974
  },
  {
   "text": "can machines develop true awareness",
-  "cell": "mind:consciousness",
-  "score": 0.98362
+  "cell": "mind:cognition",
+  "score": 0.41989
  },
  {
   "text": "phenomenal vs access awareness",
-  "cell": "mind:consciousness",
-  "score": 0.98051
+  "cell": "craft:ai",
+  "score": 0.33648
  },
  {
   "text": "What is the nature of qualia and how do they relate to cognition?",
-  "cell": "mind:consciousness",
-  "score": 0.9887
+  "cell": "mind:cognition",
+  "score": 0.48514
  },
  {
   "text": "integrated information theory",
-  "cell": "mind:psychology",
-  "score": 0.31911
+  "cell": "mind:mathematics",
+  "score": 0.31589
  },
  {
   "text": "help me understand stream of thought fast",
-  "cell": "mind:consciousness",
-  "score": 0.5468
+  "cell": "mind:cognition",
+  "score": 0.33587
  },
  {
   "text": "What is the relationship between ethical philosophy and social law?",
   "cell": "mind:ethics",
-  "score": 0.97829
+  "score": 0.60403
  },
  {
   "text": "is it ethical to exploit resources?",
   "cell": "mind:ethics",
-  "score": 0.97997
+  "score": 0.69672
  },
  {
   "text": "explain the trolley problem",
   "cell": "mind:ethics",
-  "score": 0.93533
+  "score": 0.4587
  },
  {
   "text": "moral responsibility in society",
   "cell": "mind:ethics",
-  "score": 0.96942
+  "score": 0.56184
  },
  {
   "text": "What ethical issues arise from the use of drone surveillance?",
   "cell": "mind:ethics",
-  "score": 0.97669
+  "score": 0.65995
  },
  {
   "text": "Can the principles of utilitarianism be derived from philosophical reasoning?",
-  "cell": "mind:ethics",
-  "score": 0.95801
+  "cell": "mind:philosophy",
+  "score": 0.55499
  },
  {
   "text": "Why does Russian use different plural forms?",
   "cell": "mind:linguistics",
-  "score": 0.9802
+  "score": 0.91796
  },
  {
   "text": "What's the role of phonology?",
   "cell": "mind:linguistics",
-  "score": 0.95328
+  "score": 0.93073
  },
  {
   "text": "Tell me about the importance of orthographic conventions.",
   "cell": "mind:linguistics",
-  "score": 0.35768
+  "score": 0.71673
  },
  {
   "text": "Phonetics is about speech sounds.",
   "cell": "mind:linguistics",
-  "score": 0.98376
+  "score": 0.91561
  },
  {
   "text": "How do vowels get nasalized?",
   "cell": "mind:linguistics",
-  "score": 0.92975
+  "score": 0.92035
  },
  {
   "text": "Languages are constantly changing.",
   "cell": "mind:linguistics",
-  "score": 0.96397
+  "score": 0.86179
  },
  {
   "text": "analyze logical fallacy",
   "cell": "mind:logic",
-  "score": 0.96949
+  "score": 0.77245
  },
  {
   "text": "where can I learn more about formal systems and their applications?",
-  "cell": "mind:logic",
-  "score": 0.93502
+  "cell": "craft:software",
+  "score": 0.74614
  },
  {
   "text": "prove this deduction is sound",
-  "cell": "matter:chemistry",
-  "score": 0.41132
+  "cell": "mind:logic",
+  "score": 0.72485
  },
  {
   "text": "can you identify a paradox in this statement?",
   "cell": "mind:logic",
-  "score": 0.95589
+  "score": 0.59507
  },
  {
   "text": "What is the difference between induction and deduction in logical reasoning?",
   "cell": "mind:logic",
-  "score": 0.97339
+  "score": 0.73869
  },
  {
   "text": "explain the paradox of the liar",
   "cell": "mind:logic",
-  "score": 0.93378
+  "score": 0.52881
  },
  {
   "text": "The Pythagorean theorem is a fundamental concept in Euclidean geometry.",
   "cell": "mind:mathematics",
-  "score": 0.98469
+  "score": 0.85681
  },
  {
   "text": "Can you explain the concept of mathematical induction and provide an example?",
-  "cell": "mind:mathematics",
-  "score": 0.90686
+  "cell": "mind:logic",
+  "score": 0.45349
  },
  {
   "text": "Ring theory examples",
-  "cell": "mind:mathematics",
-  "score": 0.73665
+  "cell": "matter:physics",
+  "score": 0.55751
  },
  {
   "text": "What role does number theory play in cryptography?",
   "cell": "mind:mathematics",
-  "score": 0.98166
+  "score": 0.76232
  },
  {
   "text": "What's the Pythagorean theorem used for?",
   "cell": "mind:mathematics",
-  "score": 0.9821
+  "score": 0.87101
  },
  {
   "text": "How do you calculate the standard deviation?",
   "cell": "mind:mathematics",
-  "score": 0.97824
+  "score": 0.89608
  },
  {
   "text": "Who was Henri Bergson?",
   "cell": "mind:philosophy",
-  "score": 0.50689
+  "score": 0.36579
  },
  {
   "text": "Tell me about the philosophical stance of realism.",
   "cell": "mind:philosophy",
-  "score": 0.96448
+  "score": 0.64526
  },
  {
   "text": "Explain Berkeley's idealism.",
   "cell": "mind:philosophy",
-  "score": 0.97148
+  "score": 0.57252
  },
  {
   "text": "What did Hume say about causality?",
   "cell": "mind:philosophy",
-  "score": 0.97333
+  "score": 0.77827
  },
  {
   "text": "is there a conflict between the concepts of existence and non-existence?",
   "cell": "mind:philosophy",
-  "score": 0.75214
+  "score": 0.72175
  },
  {
   "text": "How does phenomenology relate to existentialism?",
   "cell": "mind:philosophy",
-  "score": 0.97898
+  "score": 0.55151
  },
  {
   "text": "Explain the psychological mechanism behind why I seek approval.",
   "cell": "mind:psychology",
-  "score": 0.97589
+  "score": 0.65362
  },
  {
   "text": "What is the science behind addiction and recovery?",
   "cell": "life:health",
-  "score": 0.83198
+  "score": 0.56757
  },
  {
   "text": "intrinsic vs extrinsic reward systems",
-  "cell": "mind:psychology",
-  "score": 0.92482
+  "cell": "craft:ai",
+  "score": 0.58565
  },
  {
   "text": "What are some effective techniques for overcoming procrastination?",
-  "cell": "mind:psychology",
-  "score": 0.98634
+  "cell": "life:identity",
+  "score": 0.35188
  },
  {
   "text": "how to develop empathy",
   "cell": "mind:psychology",
-  "score": 0.97511
+  "score": 0.62648
  },
  {
   "text": "overcome procrastination",
   "cell": "mind:psychology",
-  "score": 0.98621
+  "score": 0.57432
  },
  {
   "text": "How does market competition impact job security and career development?",
-  "cell": "society:economics",
-  "score": 0.97691
+  "cell": "life:career",
+  "score": 0.83817
  },
  {
   "text": "The growth of neobanks is driven by a desire for better customer service.",
   "cell": "society:economics",
-  "score": 0.48918
+  "score": 0.84925
  },
  {
   "text": "how does government spending impact economic growth",
   "cell": "society:economics",
-  "score": 0.97213
+  "score": 0.91102
  },
  {
   "text": "The consequences of a trade war can be felt in various economic sectors.",
-  "cell": "society:history",
-  "score": 0.88877
+  "cell": "society:economics",
+  "score": 0.76484
  },
  {
   "text": "Neobank growth patterns are driven by technological advancements and customer convenience.",
   "cell": "society:economics",
-  "score": 0.93996
+  "score": 0.81969
  },
  {
   "text": "how much does it cost to start an online business",
-  "cell": "life:career",
-  "score": 0.54349
+  "cell": "life:money",
+  "score": 0.53679
  },
  {
   "text": "What are the long-term effects of educational policies?",
   "cell": "society:education",
-  "score": 0.98549
+  "score": 0.86812
  },
  {
   "text": "what is the impact of school policies on students' well-being?",
   "cell": "society:education",
-  "score": 0.98055
+  "score": 0.66309
  },
  {
   "text": "What are the benefits and drawbacks of standardized testing?",
   "cell": "society:education",
-  "score": 0.9737
+  "score": 0.88879
  },
  {
   "text": "is online learning accessible to all students?",
   "cell": "society:education",
-  "score": 0.9829
+  "score": 0.87178
  },
  {
   "text": "What are some tips for classroom management?",
   "cell": "society:education",
-  "score": 0.98445
+  "score": 0.81633
  },
  {
   "text": "How do teachers assess students' progress?",
   "cell": "society:education",
-  "score": 0.9826
+  "score": 0.81202
  },
  {
   "text": "What triggered the fall of the Roman Empire?",
   "cell": "society:history",
-  "score": 0.98334
+  "score": 0.95486
  },
  {
   "text": "What historical period is considered the Renaissance?",
   "cell": "society:history",
-  "score": 0.95763
+  "score": 0.72362
  },
  {
   "text": "Trace the evolution of timekeeping devices.",
-  "cell": "matter:genetics",
-  "score": 0.23673
+  "cell": "craft:hardware",
+  "score": 0.31635
  },
  {
   "text": "Tell me about the abolition of slavery in the USA.",
   "cell": "society:history",
-  "score": 0.94468
+  "score": 0.96143
  },
  {
   "text": "What happened during the French Revolution?",
   "cell": "society:history",
-  "score": 0.97932
+  "score": 0.94595
  },
  {
   "text": "Explain the fall of the Roman Empire.",
   "cell": "society:history",
-  "score": 0.98346
+  "score": 0.95377
  },
  {
   "text": "Can you explain the role of Kenya's constitutional court?",
   "cell": "society:law",
-  "score": 0.97073
+  "score": 0.53954
  },
  {
   "text": "How does the legal system ensure the ethical treatment of animals in scientific research?",
-  "cell": "society:law",
-  "score": 0.72538
+  "cell": "mind:ethics",
+  "score": 0.48876
  },
  {
   "text": "Bankruptcy proceedings",
-  "cell": "society:law",
-  "score": 0.95784
+  "cell": "swarm:other",
+  "score": 0.32948
  },
  {
   "text": "How does the legal system balance freedom of speech with protecting individuals from hate speech?",
   "cell": "society:law",
-  "score": 0.96053
+  "score": 0.90053
  },
  {
   "text": "Legal reforms and their impact on society.",
   "cell": "society:law",
-  "score": 0.95799
+  "score": 0.81713
  },
  {
   "text": "What are the rights protected by South Africa's Bill of Rights?",
   "cell": "society:law",
-  "score": 0.95289
+  "score": 0.90198
  },
  {
   "text": "Should we trust what we see online?",
-  "cell": "society:media",
-  "score": 0.55259
+  "cell": "mind:psychology",
+  "score": 0.30407
  },
  {
   "text": "how do news outlets report on international events?",
   "cell": "society:media",
-  "score": 0.98095
+  "score": 0.75642
  },
  {
   "text": "how does online advertising influence consumer behavior?",
   "cell": "society:media",
-  "score": 0.97876
+  "score": 0.4736
  },
  {
   "text": "What are the benefits and drawbacks of digital news?",
   "cell": "society:media",
-  "score": 0.97994
+  "score": 0.72762
  },
  {
   "text": "What role do influencers play in shaping public perception?",
-  "cell": "mind:cognition",
-  "score": 0.49061
+  "cell": "society:media",
+  "score": 0.50262
  },
  {
   "text": "What's the history of newspapers and their impact on society?",
   "cell": "society:media",
-  "score": 0.98274
+  "score": 0.63167
  },
  {
   "text": "How does campaign finance work in the U.S.?",
   "cell": "society:politics",
-  "score": 0.91762
+  "score": 0.86944
  },
  {
   "text": "Why are elections considered fair and free?",
   "cell": "society:politics",
-  "score": 0.98232
+  "score": 0.88754
  },
  {
   "text": "Who is the current president of [Country]?",
-  "cell": "world:countries",
-  "score": 0.88519
+  "cell": "society:politics",
+  "score": 0.88312
  },
  {
   "text": "why is there a debate about the role of referenda in democratic governance?",
   "cell": "society:politics",
-  "score": 0.98073
+  "score": 0.91076
  },
  {
   "text": "Can the political process be used to challenge laws?",
   "cell": "society:politics",
-  "score": 0.98214
+  "score": 0.86992
  },
  {
   "text": "How do elections influence the political landscape of a country?",
   "cell": "society:politics",
-  "score": 0.98065
+  "score": 0.91302
  },
  {
   "text": "sikhism five k requirements",
   "cell": "society:religion",
-  "score": 0.98011
+  "score": 0.92288
  },
  {
   "text": "What are some Maori funeral customs?",
   "cell": "society:religion",
-  "score": 0.81908
+  "score": 0.45898
  },
  {
   "text": "christian eucharist meaning",
   "cell": "society:religion",
-  "score": 0.97441
+  "score": 0.92836
  },
  {
   "text": "What beliefs do Buddhists have about reincarnation?",
   "cell": "society:religion",
-  "score": 0.97955
+  "score": 0.87684
  },
  {
   "text": "christian crucifixion symbolism",
   "cell": "society:religion",
-  "score": 0.87456
+  "score": 0.78914
  },
  {
   "text": "What is the significance of the Hajj in Islam?",
   "cell": "society:religion",
-  "score": 0.98377
+  "score": 0.92789
  },
  {
   "text": "why is cultural assimilation often controversial?",
   "cell": "society:sociology",
-  "score": 0.90359
+  "score": 0.62316
  },
  {
   "text": "How do social structures and norms evolve over time?",
   "cell": "society:sociology",
-  "score": 0.98401
+  "score": 0.79479
  },
  {
   "text": "who is most affected by social inequality?",
   "cell": "society:sociology",
-  "score": 0.98153
+  "score": 0.82406
  },
  {
   "text": "What are some examples of normative behaviors in society?",
-  "cell": "mind:cognition",
-  "score": 0.42255
+  "cell": "mind:ethics",
+  "score": 0.44791
  },
  {
   "text": "What are the causes and effects of social inequality?",
   "cell": "society:sociology",
-  "score": 0.98303
+  "score": 0.82886
  },
  {
   "text": "What is the relationship between age and social norms?",
   "cell": "society:sociology",
-  "score": 0.98377
+  "score": 0.67547
  },
  {
   "text": "Why is the Statue of Liberty considered iconic?",
-  "cell": "story:mythology",
-  "score": 0.51341
+  "cell": "society:history",
+  "score": 0.56751
  },
  {
   "text": "How has the concept of artistic expression influenced the development of modern design movements?",
   "cell": "story:art",
-  "score": 0.96093
+  "score": 0.29567
  },
  {
   "text": "Who influenced O'Keeffe's style?",
-  "cell": "story:art",
-  "score": 0.70818
+  "cell": "story:music",
+  "score": 0.23935
  },
  {
   "text": "Who painted the Great Wave off Kanagawa?",
   "cell": "story:art",
-  "score": 0.94016
+  "score": 0.7037
  },
  {
   "text": "What was the purpose of the Dada movement?",
-  "cell": "society:religion",
-  "score": 0.83918
+  "cell": "society:history",
+  "score": 0.72747
  },
  {
   "text": "Who are some influential figures in the intersection of visual design and social activism?",
-  "cell": "story:art",
-  "score": 0.22963
+  "cell": "craft:design",
+  "score": 0.24459
  },
  {
   "text": "what is ex machina's philosophical message?",
   "cell": "mind:philosophy",
-  "score": 0.4887
+  "score": 0.68923
  },
  {
   "text": "orson welles and his legacy",
   "cell": "story:film",
-  "score": 0.96999
+  "score": 0.91207
  },
  {
   "text": "how is mad max different from inception?",
   "cell": "story:film",
-  "score": 0.72715
+  "score": 0.93884
  },
  {
   "text": "what are some common themes in mad max?",
   "cell": "story:film",
-  "score": 0.95234
+  "score": 0.90968
  },
  {
   "text": "How has the role of the editor changed in cinema over the past few decades?",
   "cell": "story:film",
-  "score": 0.96741
+  "score": 0.86697
  },
  {
   "text": "how does inception change how we dream?",
-  "cell": "craft:ai",
-  "score": 0.67965
+  "cell": "story:film",
+  "score": 0.41159
  },
  {
   "text": "Describe the narrative in the game The Witcher.",
   "cell": "story:games",
-  "score": 0.97718
+  "score": 0.89691
  },
  {
   "text": "guide me through the story of FTL",
-  "cell": "story:mythology",
-  "score": 0.22813
+  "cell": "swarm:other",
+  "score": 0.31989
  },
  {
   "text": "board game strategy tips",
   "cell": "story:games",
-  "score": 0.97479
+  "score": 0.88204
  },
  {
   "text": "Help me find the history of the game Monopoly.",
   "cell": "story:games",
-  "score": 0.96732
+  "score": 0.86225
  },
  {
   "text": "narrative impact on game design",
   "cell": "story:games",
-  "score": 0.97841
+  "score": 0.51531
  },
  {
   "text": "how to play grand Theft auto online",
-  "cell": "society:law",
-  "score": 0.82672
+  "cell": "story:games",
+  "score": 0.93958
  },
  {
   "text": "What is the significance of the setting in 'To Kill a Mockingbird'?",
   "cell": "story:literature",
-  "score": 0.97485
+  "score": 0.82073
  },
  {
   "text": "who wrote the Castle bureaucracy",
-  "cell": "story:art",
-  "score": 0.27293
+  "cell": "story:literature",
+  "score": 0.63296
  },
  {
   "text": "How has the art of storytelling influenced other forms of creative expression?",
-  "cell": "story:literature",
-  "score": 0.68985
+  "cell": "story:poetry",
+  "score": 0.31129
  },
  {
   "text": "How does 'The Catcher in the Rye' critique American culture?",
   "cell": "story:literature",
-  "score": 0.9791
+  "score": 0.67003
  },
  {
   "text": "Who is a famous literary scholar?",
   "cell": "story:literature",
-  "score": 0.95975
+  "score": 0.6511
  },
  {
   "text": "Who are some key literary devices in 'Fahrenheit 451'?",
   "cell": "story:literature",
-  "score": 0.97386
+  "score": 0.89957
  },
  {
   "text": "Can you help me understand the concept of a minor scale?",
-  "cell": "story:music",
-  "score": 0.97268
+  "cell": "mind:mathematics",
+  "score": 0.28777
  },
  {
   "text": "how can i learn to compose my own musical ideas?",
   "cell": "story:music",
-  "score": 0.98177
+  "score": 0.90317
  },
  {
   "text": "how to transcribe a song",
   "cell": "story:music",
-  "score": 0.95171
+  "score": 0.70706
  },
  {
   "text": "Can you help me understand the concept of a minor chord progression?",
   "cell": "story:music",
-  "score": 0.97579
+  "score": 0.90773
  },
  {
   "text": "How do you write a chord progression for a song?",
   "cell": "story:music",
-  "score": 0.9743
+  "score": 0.92703
  },
  {
   "text": "Explain the difference between a conductor and a soloist in a musical performance.",
   "cell": "story:music",
-  "score": 0.98129
+  "score": 0.84451
  },
  {
   "text": "Pandora's box unleashed many plagues.",
-  "cell": "story:mythology",
-  "score": 0.95754
+  "cell": "story:literature",
+  "score": 0.70796
  },
  {
   "text": "How did the Greeks use their myths to explain human nature?",
-  "cell": "story:mythology",
-  "score": 0.95772
+  "cell": "society:history",
+  "score": 0.33808
  },
  {
   "text": "What is Midgard's human world?",
-  "cell": "story:mythology",
-  "score": 0.86527
+  "cell": "story:film",
+  "score": 0.69287
  },
  {
   "text": "mythical wisdom",
   "cell": "story:mythology",
-  "score": 0.97391
+  "score": 0.49848
  },
  {
   "text": "Odin's wisdom guides the Norse pantheon.",
   "cell": "story:mythology",
-  "score": 0.96384
+  "score": 0.69469
  },
  {
   "text": "Can anyone tell me a story about a dragon?",
-  "cell": "story:mythology",
-  "score": 0.9703
+  "cell": "swarm:other",
+  "score": 0.54264
  },
  {
   "text": "How do you write a narrative poem?",
   "cell": "story:poetry",
-  "score": 0.97277
+  "score": 0.7083
  },
  {
   "text": "A collection of poems about love and loss.",
   "cell": "story:poetry",
-  "score": 0.95801
+  "score": 0.68972
  },
  {
   "text": "What makes a poem successful in capturing the essence of a subject?",
   "cell": "story:poetry",
-  "score": 0.977
+  "score": 0.73453
  },
  {
   "text": "Who wrote the first haiku?",
   "cell": "story:poetry",
-  "score": 0.97353
+  "score": 0.70469
  },
  {
   "text": "I'm looking for a short poem about friendship.",
   "cell": "story:poetry",
-  "score": 0.97485
+  "score": 0.75874
  },
  {
   "text": "I'm interested in understanding the structure of haiku.",
   "cell": "story:poetry",
-  "score": 0.96422
+  "score": 0.73806
  },
  {
   "text": "Greece's tragic plays",
   "cell": "story:theatre",
-  "score": 0.86691
+  "score": 0.53263
  },
  {
   "text": "Tell me about the techniques actors use to memorize lines quickly.",
-  "cell": "story:theatre",
-  "score": 0.98057
+  "cell": "story:film",
+  "score": 0.59194
  },
  {
   "text": "what's the difference between blocking & emote?",
-  "cell": "story:theatre",
-  "score": 0.81383
+  "cell": "story:games",
+  "score": 0.47393
  },
  {
   "text": "can you show me an example of a trapdoor stage?",
   "cell": "story:theatre",
-  "score": 0.97914
+  "score": 0.56074
  },
  {
   "text": "What are some famous playwrights of all time?",
   "cell": "story:theatre",
-  "score": 0.97768
+  "score": 0.57909
  },
  {
   "text": "playwriting techniques: character development",
   "cell": "story:theatre",
-  "score": 0.97239
+  "score": 0.33731
  },
  {
   "text": "What events occurred in the swarm today?",
   "cell": "swarm:activity",
-  "score": 0.96269
+  "score": 0.88088
  },
  {
   "text": "List the most recent events in the last hour.",
   "cell": "swarm:activity",
-  "score": 0.94732
+  "score": 0.89164
  },
  {
   "text": "What new activity has the swarm shown?",
   "cell": "swarm:activity",
-  "score": 0.95109
+  "score": 0.6362
  },
  {
   "text": "what happened in the last minute",
   "cell": "swarm:activity",
-  "score": 0.95785
+  "score": 0.8943
  },
  {
   "text": "What activities has the swarm engaged in?",
-  "cell": "swarm:activity",
-  "score": 0.94542
+  "cell": "swarm:capabilities",
+  "score": 0.51458
  },
  {
   "text": "What have we been discussing?",
-  "cell": "swarm:activity",
-  "score": 0.89373
+  "cell": "swarm:capabilities",
+  "score": 0.47003
  },
  {
   "text": "What models do we have access to?",
-  "cell": "swarm:capabilities",
-  "score": 0.94504
+  "cell": "swarm:other",
+  "score": 0.58472
  },
  {
   "text": "can you run video analysis?",
-  "cell": "craft:ai",
-  "score": 0.84633
+  "cell": "swarm:other",
+  "score": 0.49484
  },
  {
   "text": "Is the swarm equipped with sensors?",
   "cell": "swarm:capabilities",
-  "score": 0.93775
+  "score": 0.70857
  },
  {
   "text": "Can the swarm update a model?",
   "cell": "swarm:capabilities",
-  "score": 0.96204
+  "score": 0.6538
  },
  {
   "text": "What tasks is the swarm designed for?",
   "cell": "swarm:capabilities",
-  "score": 0.96432
+  "score": 0.79211
  },
  {
   "text": "does this swarm support audio transcription?",
   "cell": "swarm:capabilities",
-  "score": 0.85995
+  "score": 0.70094
  },
  {
   "text": "Tell me about the ranking system in place.",
-  "cell": "swarm:leaderboard",
-  "score": 0.9746
+  "cell": "swarm:other",
+  "score": 0.51748
  },
  {
   "text": "can I check if I'm on the top 10?",
   "cell": "swarm:leaderboard",
-  "score": 0.88122
+  "score": 0.57264
  },
  {
   "text": "how often is the leaderboard updated?",
   "cell": "swarm:leaderboard",
-  "score": 0.97935
+  "score": 0.75251
  },
  {
   "text": "Rank the top contributors based on their activity.",
   "cell": "swarm:leaderboard",
-  "score": 0.97662
+  "score": 0.72434
  },
  {
   "text": "who has the most points on the board?",
   "cell": "swarm:leaderboard",
-  "score": 0.97522
+  "score": 0.62096
  },
  {
   "text": "Who has contributed the most answers to the swarm?",
   "cell": "swarm:leaderboard",
-  "score": 0.85125
+  "score": 0.6745
  },
  {
   "text": "misinformation detected",
-  "cell": "matter:genetics",
-  "score": 0.32384
+  "cell": "swarm:other",
+  "score": 0.92007
  },
  {
   "text": "I disagree with that interpretation.",
   "cell": "swarm:mood",
-  "score": 0.98107
+  "score": 0.5507
  },
  {
   "text": "fail",
-  "cell": "swarm:mood",
-  "score": 0.68859
+  "cell": "swarm:other",
+  "score": 0.55376
  },
  {
   "text": "thanks for pointing that out, i missed it completely and would never have found it myself",
   "cell": "swarm:mood",
-  "score": 0.98954
+  "score": 0.60235
  },
  {
   "text": "I appreciate the clarification.",
   "cell": "swarm:mood",
-  "score": 0.98925
+  "score": 0.84962
  },
  {
   "text": "How are you?",
-  "cell": "swarm:leaderboard",
-  "score": 0.46099
+  "cell": "swarm:mood",
+  "score": 0.84285
  },
  {
   "text": "Stay connected with us.",
-  "cell": "swarm:state",
-  "score": 0.99027
+  "cell": "swarm:other",
+  "score": 0.90465
  },
  {
   "text": "random text test",
   "cell": "swarm:other",
-  "score": 0.98226
+  "score": 0.92697
  },
  {
   "text": "Unlock unlimited access!",
   "cell": "swarm:other",
-  "score": 0.97933
+  "score": 0.91352
  },
  {
   "text": "is it true?",
-  "cell": "mind:logic",
-  "score": 0.52327
+  "cell": "swarm:other",
+  "score": 0.95283
  },
  {
   "text": "Click here to unsubscribe from these emails easily.",
   "cell": "swarm:other",
-  "score": 0.89573
+  "score": 0.80802
  },
  {
   "text": "send send send",
   "cell": "swarm:other",
-  "score": 0.98765
+  "score": 0.91955
  },
  {
   "text": "show current load metrics now",
   "cell": "swarm:state",
-  "score": 0.99191
+  "score": 0.61723
  },
  {
   "text": "Show current system latency.",
-  "cell": "swarm:state",
-  "score": 0.99164
+  "cell": "craft:software",
+  "score": 0.53266
  },
  {
   "text": "pause swarm",
-  "cell": "swarm:state",
-  "score": 0.99075
+  "cell": "swarm:other",
+  "score": 0.76796
  },
  {
   "text": "What is the current number of active users?",
   "cell": "swarm:state",
-  "score": 0.99161
+  "score": 0.58518
  },
  {
   "text": "What is the average latency across all connected nodes right now?",
   "cell": "swarm:state",
-  "score": 0.98849
+  "score": 0.40702
  },
  {
   "text": "What's the current status of the hub?",
-  "cell": "swarm:state",
-  "score": 0.99054
+  "cell": "swarm:other",
+  "score": 0.67019
  },
  {
   "text": "Can you calculate how long until sunset happens at six PM tonight locally?",
   "cell": "swarm:time",
-  "score": 0.98755
+  "score": 0.29085
  },
  {
   "text": "What is the specific day of the week we are currently observing in this timezone?",
   "cell": "swarm:time",
-  "score": 0.98851
+  "score": 0.83808
  },
  {
   "text": "time since the last rest break?",
   "cell": "swarm:time",
-  "score": 0.96579
+  "score": 0.457
  },
  {
   "text": "Is it currently noon in San Francisco?",
   "cell": "swarm:time",
-  "score": 0.98826
+  "score": 0.65028
  },
  {
   "text": "determine if stores are open given time",
-  "cell": "swarm:time",
-  "score": 0.94105
+  "cell": "craft:software",
+  "score": 0.40229
  },
  {
   "text": "Are the shops open yet in London given the current hour there?",
-  "cell": "swarm:time",
-  "score": 0.95182
+  "cell": "world:travel",
+  "score": 0.26073
  },
  {
   "text": "Tell me whether it will be snowing tomorrow in Boston?",
   "cell": "swarm:weather",
-  "score": 0.98766
+  "score": 0.67665
  },
  {
   "text": "Current temperature in San Francisco",
   "cell": "swarm:weather",
-  "score": 0.99071
+  "score": 0.88221
  },
  {
   "text": "rain tomorrow sounds bad for us",
   "cell": "swarm:weather",
-  "score": 0.99139
+  "score": 0.83801
  },
  {
   "text": "will weather ruin my trip",
-  "cell": "swarm:weather",
-  "score": 0.98849
+  "cell": "world:travel",
+  "score": 0.42743
  },
  {
   "text": "Snow in Denver?",
   "cell": "swarm:weather",
-  "score": 0.99012
+  "score": 0.76899
  },
  {
   "text": "Is it expected to be foggy later?",
   "cell": "swarm:weather",
-  "score": 0.98962
+  "score": 0.72142
  },
  {
   "text": "Are marble buildings popular in Ashgabat?",
-  "cell": "world:cities",
-  "score": 0.97439
+  "cell": "craft:architecture",
+  "score": 0.46296
  },
  {
   "text": "Lima's port facilities",
-  "cell": "world:cities",
-  "score": 0.98392
+  "cell": "world:travel",
+  "score": 0.67054
  },
  {
   "text": "can you tell me about the sports in the city of baltimore?",
-  "cell": "world:cities",
-  "score": 0.95899
+  "cell": "world:travel",
+  "score": 0.51754
  },
  {
   "text": "Is the historic layout of Tallinn old town preserved well today?",
   "cell": "world:cities",
-  "score": 0.97946
+  "score": 0.31334
  },
  {
   "text": "Tell me about the culture of Rio de Janeiro",
   "cell": "world:cities",
-  "score": 0.98269
+  "score": 0.41206
  },
  {
   "text": "Can you show me the subway map for Paris?",
-  "cell": "world:cities",
-  "score": 0.96361
+  "cell": "world:travel",
+  "score": 0.65016
  },
  {
   "text": "oscillation cycle change?",
   "cell": "matter:physics",
-  "score": 0.86297
+  "score": 0.76634
  },
  {
   "text": "Are sea level rise estimates consistent across major models?",
-  "cell": "world:climate",
-  "score": 0.97565
+  "cell": "world:environment",
+  "score": 0.35411
  },
  {
   "text": "Monsoon season timing shift",
   "cell": "world:climate",
-  "score": 0.98069
+  "score": 0.75441
  },
  {
   "text": "tell me abt arctic amplification and why poles warm faster",
   "cell": "world:climate",
-  "score": 0.98004
+  "score": 0.4572
  },
  {
   "text": "monsoon delay bad?",
   "cell": "world:climate",
-  "score": 0.98049
+  "score": 0.65132
  },
  {
   "text": "Help me understand seasonal variations in temperature.",
   "cell": "world:climate",
-  "score": 0.98444
+  "score": 0.69992
  },
  {
   "text": "poland capital warsaw. obvious. why is this hard for u?",
   "cell": "world:countries",
-  "score": 0.98219
+  "score": 0.30488
  },
  {
   "text": "is nigeria capital abuja",
   "cell": "world:countries",
-  "score": 0.98384
+  "score": 0.64647
  },
  {
   "text": "What are the official languages of Argentina?",
   "cell": "world:countries",
-  "score": 0.98428
+  "score": 0.66636
  },
  {
   "text": "capital of Portugal",
   "cell": "world:countries",
-  "score": 0.9849
+  "score": 0.67385
  },
  {
   "text": "capital city of north korea",
   "cell": "world:countries",
-  "score": 0.98425
+  "score": 0.61396
  },
  {
   "text": "What's the capital of [Country]?",
   "cell": "world:countries",
-  "score": 0.97889
+  "score": 0.67613
  },
  {
   "text": "fracking groundwater contamination effects",
   "cell": "world:environment",
-  "score": 0.87251
+  "score": 0.45742
  },
  {
   "text": "water conservation tips",
   "cell": "world:environment",
-  "score": 0.9646
+  "score": 0.67259
  },
  {
   "text": "How can we balance resource extraction and ecosystem preservation?",
   "cell": "world:environment",
-  "score": 0.97419
+  "score": 0.78292
  },
  {
   "text": "pollution prevention techniques",
   "cell": "world:environment",
-  "score": 0.96774
+  "score": 0.68036
  },
  {
   "text": "impact of plastic waste",
   "cell": "world:environment",
-  "score": 0.95052
+  "score": 0.62617
  },
  {
   "text": "What are some sustainable farming techniques?",
   "cell": "world:environment",
-  "score": 0.94837
+  "score": 0.75545
  },
  {
   "text": "What's the coldest place on Earth?",
-  "cell": "life:health",
-  "score": 0.3808
+  "cell": "world:climate",
+  "score": 0.45365
  },
  {
   "text": "The Yukon River is known for its challenging journey.",
   "cell": "world:geography",
-  "score": 0.97904
+  "score": 0.52047
  },
  {
   "text": "Why are time zones not perfectly straight lines?",
-  "cell": "world:geography",
-  "score": 0.94289
+  "cell": "matter:astronomy",
+  "score": 0.17905
  },
  {
   "text": "tell me about volga river navigation",
   "cell": "world:geography",
-  "score": 0.97128
+  "score": 0.41319
  },
  {
   "text": "explain the difference between a delta and a plain",
-  "cell": "world:geography",
-  "score": 0.90194
+  "cell": "matter:physics",
+  "score": 0.73552
  },
  {
   "text": "What are the most significant rivers in Asia?",
   "cell": "world:geography",
-  "score": 0.97988
+  "score": 0.48477
  },
  {
   "text": "What are the different layers of the ocean?",
   "cell": "world:oceans",
-  "score": 0.97514
+  "score": 0.36313
  },
  {
   "text": "Are there any underwater caves that have never been explored?",
-  "cell": "world:oceans",
-  "score": 0.93944
+  "cell": "matter:geology",
+  "score": 0.34192
  },
  {
   "text": "show me the deepest known oceanic trench",
-  "cell": "world:oceans",
-  "score": 0.97786
+  "cell": "world:geography",
+  "score": 0.30067
  },
  {
   "text": "How do ocean currents help in nutrient recycling?",
-  "cell": "world:oceans",
-  "score": 0.97885
+  "cell": "world:environment",
+  "score": 0.5956
  },
  {
   "text": "Are underwater caves really that dark and mysterious?",
-  "cell": "world:oceans",
-  "score": 0.94328
+  "cell": "matter:geology",
+  "score": 0.28704
  },
  {
   "text": "Are there any hidden treasures in underwater caves?",
-  "cell": "world:oceans",
-  "score": 0.79096
+  "cell": "story:mythology",
+  "score": 0.2663
  },
  {
   "text": "can you recommend guided tours in machu picchu?",
   "cell": "world:travel",
-  "score": 0.95362
+  "score": 0.90187
  },
  {
   "text": "Could you recommend some local attractions in Seoul?",
   "cell": "world:travel",
-  "score": 0.96163
+  "score": 0.84107
  },
  {
   "text": "how do i get to the andes for hiking?",
   "cell": "world:travel",
-  "score": 0.97633
+  "score": 0.88893
  },
  {
   "text": "Do you know about the best beaches in Bali?",
   "cell": "world:travel",
-  "score": 0.98137
+  "score": 0.89056
  },
  {
   "text": "which places in italy need a visa?",
   "cell": "world:travel",
-  "score": 0.97989
+  "score": 0.87031
  },
  {
   "text": "Is it safe to visit the Grand Canyon this weekend?",
   "cell": "world:travel",
-  "score": 0.97513
+  "score": 0.88245
  },
  {
   "text": "explain wolf pack hierarchy, do alphas really lead or is it just the moms?",
-  "cell": "world:wildlife",
-  "score": 0.62201
+  "cell": "story:games",
+  "score": 0.77909
  },
  {
   "text": "Endangered animals in Africa",
   "cell": "world:wildlife",
-  "score": 0.97477
+  "score": 0.78171
  },
  {
   "text": "how does habitat loss impact bird populations?",
   "cell": "world:wildlife",
-  "score": 0.97685
+  "score": 0.56095
  },
  {
   "text": "Can you explain the role of animals and plants in ecosystems?",
-  "cell": "world:wildlife",
-  "score": 0.96422
+  "cell": "world:environment",
+  "score": 0.35299
  },
  {
   "text": "Can we protect endangered plant species?",
   "cell": "world:wildlife",
-  "score": 0.97697
+  "score": 0.37984
  },
  {
   "text": "can you explain why dung beetle balls are so essential for their survival?",
   "cell": "world:wildlife",
-  "score": 0.96501
+  "score": 0.38629
  },
  {
   "text": "What is the tallest mountain in the world?",
   "cell": "world:geography",
-  "score": 0.96101
+  "score": 0.71971
  },
  {
   "text": "Who was the first person to climb Everest?",
-  "cell": "world:travel",
-  "score": 0.57807
+  "cell": "society:history",
+  "score": 0.85653
  },
  {
   "text": "How cold is it at the top of the tallest mountain?",
-  "cell": "swarm:weather",
-  "score": 0.96947
+  "cell": "world:climate",
+  "score": 0.40623
  },
  {
   "text": "How do I make a sourdough starter?",
   "cell": "craft:cooking",
-  "score": 0.83149
+  "score": 0.85475
  },
  {
   "text": "Why is my sourdough starter not rising?",
-  "cell": "life:food",
-  "score": 0.56707
+  "cell": "craft:cooking",
+  "score": 0.81167
  },
  {
   "text": "What is a lifetime in Rust?",
-  "cell": "matter:materials",
-  "score": 0.24437
+  "cell": "craft:software",
+  "score": 0.92746
  },
  {
   "text": "How does borrowing work in Rust?",
   "cell": "craft:software",
-  "score": 0.82301
+  "score": 0.78389
  },
  {
   "text": "What does the lifetime annotation 'a mean in a Rust function?",
-  "cell": "mind:mathematics",
-  "score": 0.26671
+  "cell": "craft:software",
+  "score": 0.91663
  }
 ]

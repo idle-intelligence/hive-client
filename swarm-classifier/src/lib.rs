@@ -1,8 +1,9 @@
 use candle_core::{Device, Tensor, DType};
 use candle_nn::VarBuilder;
 use candle_transformers::models::bert::{BertModel, Config};
+use safetensors::{Dtype, SafeTensors};
 use serde::{Deserialize, Serialize};
-use tokenizers::Tokenizer;
+use tokenizers::{Tokenizer, TruncationParams};
 use std::collections::HashMap;
 
 #[cfg(target_arch = "wasm32")]
@@ -51,6 +52,7 @@ struct ModelConfig {
     id2label: HashMap<String, String>,
     temperature_domain: f32,
     temperature_sub: f32,
+    max_length: usize,
 }
 
 /// Domains in the model, and subs in each: the cells are an 8 by 8 table.
@@ -80,6 +82,49 @@ fn cell_scores(
         scores.extend(subs.iter().map(|p_sub| p_domain * p_sub));
     }
     scores
+}
+
+/// Every tensor of the model file as f32. A tensor stored as int8 comes with a
+/// tensor named `<name>.scale` holding one f32 scale per row, and its values are
+/// int8 * the scale of their row. Tensors stored as f32 are read as they are.
+fn load_tensors(bytes: &[u8], device: &Device) -> Result<HashMap<String, Tensor>, String> {
+    let file = SafeTensors::deserialize(bytes).map_err(|e| format!("safetensors: {e}"))?;
+    let mut tensors = HashMap::new();
+    for (name, view) in file.tensors() {
+        let shape = view.shape().to_vec();
+        let tensor = match view.dtype() {
+            Dtype::F32 => {
+                if let Some(base) = name.strip_suffix(".scale") {
+                    if file.tensor(base).map(|t| t.dtype() == Dtype::I8).unwrap_or(false) {
+                        continue;
+                    }
+                }
+                Tensor::from_raw_buffer(view.data(), DType::F32, &shape, device)
+                    .map_err(|e| format!("{name}: {e}"))?
+            }
+            Dtype::I8 => {
+                let scale = file
+                    .tensor(&format!("{name}.scale"))
+                    .map_err(|_| format!("{name} is int8 and has no {name}.scale"))?;
+                let rows = shape[0];
+                if scale.dtype() != Dtype::F32 || scale.shape() != [rows] {
+                    return Err(format!("{name}.scale must be f32 with one value per row ({rows})"));
+                }
+                let cols = shape[1..].iter().product::<usize>();
+                let scales = scale.data().chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]));
+                let values: Vec<f32> = view
+                    .data()
+                    .chunks_exact(cols)
+                    .zip(scales)
+                    .flat_map(|(row, s)| row.iter().map(move |&q| q as i8 as f32 * s))
+                    .collect();
+                Tensor::from_vec(values, shape, device).map_err(|e| format!("{name}: {e}"))?
+            }
+            other => return Err(format!("{name} has dtype {other:?}, only f32 and int8 are read")),
+        };
+        tensors.insert(name, tensor);
+    }
+    Ok(tensors)
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -177,11 +222,9 @@ impl Classifier {
 
         // Load weights from safetensors
         log("[classifier] Loading weights from safetensors...");
-        let vb = VarBuilder::from_buffered_safetensors(
-            model_bytes.to_vec(),
-            DType::F32,
-            &device,
-        ).map_err(|e| to_error(format!("weight load error: {e}")))?;
+        let tensors = load_tensors(model_bytes, &device)
+            .map_err(|e| to_error(format!("weight load error: {e}")))?;
+        let vb = VarBuilder::from_tensors(tensors, DType::F32, &device);
         log("[classifier] VarBuilder created successfully");
 
         // Load BERT encoder
@@ -206,8 +249,12 @@ impl Classifier {
 
         // Load tokenizer
         log("[classifier] Loading tokenizer...");
-        let tokenizer = Tokenizer::from_bytes(tokenizer_bytes)
+        let mut tokenizer = Tokenizer::from_bytes(tokenizer_bytes)
             .map_err(|e| to_error(format!("tokenizer error: {e}")))?;
+        // Inputs are cut to max_length tokens, [CLS] and [SEP] included, as in training.
+        tokenizer
+            .with_truncation(Some(TruncationParams { max_length: model_config.max_length, ..Default::default() }))
+            .map_err(|e| to_error(format!("tokenizer truncation error: {e}")))?;
 
         // Log vocab size if available
         let vocab_size = tokenizer.get_vocab_size(true);
@@ -415,7 +462,7 @@ mod tests {
             .collect();
 
         // Serialize to safetensors format
-        safetensors::tensor::serialize(tensor_views, &None).unwrap()
+        safetensors::tensor::serialize(tensor_views, None).unwrap()
     }
 
     /// Generate a minimal tokenizer
@@ -469,6 +516,7 @@ mod tests {
                 .collect::<HashMap<_, _>>(),
             "temperature_domain": 1.3,
             "temperature_sub": 1.1,
+            "max_length": MAX_POSITION_EMBEDDINGS,
             "hidden_act": "gelu",
             "hidden_dropout_prob": 0.1,
             "attention_probs_dropout_prob": 0.1,
@@ -478,6 +526,76 @@ mod tests {
         });
 
         serde_json::to_vec(&config).unwrap()
+    }
+
+    /// The f32 model with every 2-D tensor stored as int8 plus one f32 scale per row
+    /// (scale = max |row| / 127), and the f32 model holding those same rounded weights.
+    /// `keep_scales` false leaves the scales out.
+    fn quantize_dummy_model(f32_model: &[u8], keep_scales: bool) -> (Vec<u8>, Vec<u8>) {
+        let file = safetensors::SafeTensors::deserialize(f32_model).unwrap();
+        let mut quantized: Vec<(String, Dtype, Vec<usize>, Vec<u8>)> = Vec::new();
+        let mut rounded: Vec<(String, Dtype, Vec<usize>, Vec<u8>)> = Vec::new();
+        for (name, view) in file.tensors() {
+            let shape = view.shape().to_vec();
+            let values: Vec<f32> = view.data().chunks_exact(4).map(|b| f32::from_le_bytes(b.try_into().unwrap())).collect();
+            if shape.len() != 2 {
+                quantized.push((name.clone(), Dtype::F32, shape.clone(), view.data().to_vec()));
+                rounded.push((name, Dtype::F32, shape, view.data().to_vec()));
+                continue;
+            }
+            let (mut q, mut scales, mut dq) = (Vec::new(), Vec::new(), Vec::new());
+            for row in values.chunks_exact(shape[1]) {
+                let s = row.iter().fold(0.0f32, |m, v| m.max(v.abs())) / 127.0;
+                for v in row {
+                    let qi = (v / s).round().clamp(-127.0, 127.0) as i8;
+                    q.push(qi as u8);
+                    dq.extend((qi as f32 * s).to_le_bytes());
+                }
+                scales.extend(s.to_le_bytes());
+            }
+            if keep_scales {
+                quantized.push((format!("{name}.scale"), Dtype::F32, vec![shape[0]], scales));
+            }
+            quantized.push((name.clone(), Dtype::I8, shape.clone(), q));
+            rounded.push((name, Dtype::F32, shape, dq));
+        }
+        let write = |tensors: &Vec<(String, Dtype, Vec<usize>, Vec<u8>)>| {
+            let views: Vec<(&str, TensorView)> = tensors
+                .iter()
+                .map(|(n, d, s, b)| (n.as_str(), TensorView::new(*d, s.clone(), b).unwrap()))
+                .collect();
+            safetensors::tensor::serialize(views, None).unwrap()
+        };
+        (write(&quantized), write(&rounded))
+    }
+
+    #[test]
+    fn int8_model_reads_as_its_rounded_f32_weights() {
+        let (int8_model, rounded_model) = quantize_dummy_model(&generate_dummy_model(), true);
+        let int8 = Classifier::new(&int8_model, &generate_dummy_config(), &generate_dummy_tokenizer()).unwrap();
+        let f32 = Classifier::new(&rounded_model, &generate_dummy_config(), &generate_dummy_tokenizer()).unwrap();
+        for text in ["word5 word6 word7", "", "word42"] {
+            let a: ClassificationResult = serde_json::from_str(&int8.classify(text).unwrap()).unwrap();
+            let b: ClassificationResult = serde_json::from_str(&f32.classify(text).unwrap()).unwrap();
+            assert_eq!(a.label, b.label);
+            for (cell, score) in &a.scores {
+                assert!((score - b.scores[cell]).abs() < 1e-6, "{cell}: {score} against {}", b.scores[cell]);
+            }
+        }
+    }
+
+    #[test]
+    fn int8_tensor_without_scale_fails() {
+        let (int8_model, _) = quantize_dummy_model(&generate_dummy_model(), false);
+        let err = load_error(int8_model, generate_dummy_config());
+        assert!(err.contains(".scale"), "{err}");
+    }
+
+    #[test]
+    fn long_input_is_cut_to_max_length() {
+        let classifier = Classifier::new(&generate_dummy_model(), &generate_dummy_config(), &generate_dummy_tokenizer()).unwrap();
+        let long = vec!["word7"; 4 * MAX_POSITION_EMBEDDINGS].join(" ");
+        assert!(classifier.classify(&long).is_ok());
     }
 
     #[test]
