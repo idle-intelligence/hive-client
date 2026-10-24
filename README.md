@@ -49,7 +49,7 @@ The language model runs on the lean engine from [llm-web](https://github.com/idl
 | Browser with WebGPU, or a native drone with a GPU | SmolLM2-1.7B-Instruct, Q4_0 |
 | No WebGPU, or a CPU-only native drone | Qwen2.5-0.5B-Instruct, Q4_0 |
 
-Models are downloaded from pinned Hugging Face revisions and the browser keeps them in its cache. The classifier is downloaded the same way, from a pinned revision, and is checked by SHA-256 when fetched for local work.
+Models are downloaded from pinned Hugging Face revisions and the browser keeps them in its cache. The classifier files are checked by SHA-256 when `fetch-models.sh` puts them in `web/models/`, where the page reads them.
 
 ## Principles
 
@@ -72,7 +72,7 @@ The page is plain static files in `web/`. You need Rust with the `wasm32-unknown
 Start the hub first (`cargo run --release` in hive-server), then:
 
 ```
-./scripts/fetch-models.sh        # the classifier files, pinned and checksummed (web/models/)
+CLASSIFIER_SRC=<folder or URL> ./scripts/fetch-models.sh   # the 8x8 classifier files, checksummed (web/models/)
 ./scripts/build-lean.sh          # the lean engine, built from a pinned public llm-web commit (web/lean/)
 (cd swarm-classifier && wasm-pack build --target web --release --out-dir ../web/classifier --out-name swarm_classifier)
 ./scripts/serve.py               # serves web/ on http://localhost:5173
@@ -94,7 +94,7 @@ The drone answers tasks only. Classifying stays with the page. SmolLM2-1.7B need
 
 ### Deploy
 
-Publish `web/` on a host that sends the headers in `web/_headers` (Cloudflare Pages reads that file). Leave `web/models/` out of a deploy; the page fetches the classifier from Hugging Face. The hub must be reachable over `wss://` from an https page, and its `HUB_ALLOWED_ORIGINS` must include the page's origin.
+Publish `web/` on a host that sends the headers in `web/_headers` (Cloudflare Pages reads that file). Serve `web/models/` with it, or point `CLASSIFIER_MODEL_BASE` at a URL that holds the same classifier files. The hub must be reachable over `wss://` from an https page, and its `HUB_ALLOWED_ORIGINS` must include the page's origin.
 
 Every URL the page loads carries a build tag (`?v=...`), because a rebuilt file stays invisible to browsers until its URL changes. After changing any file in `web/`, change the tag everywhere; it is the same string in `web/index.html` and `web/src/`. The lean engine files have their own tag, the commit in `web/lean/COMMIT`.
 
@@ -103,7 +103,7 @@ Every URL the page loads carries a build tag (`?v=...`), because a rebuilt file 
 | Setting | Where | Default | Meaning |
 | --- | --- | --- | --- |
 | `HUB_URL` | `web/src/config.js` | empty | The hub the page connects to. Empty means `/ws` on the page's own host. |
-| `CLASSIFIER_MODEL_BASE` | `web/src/config.js` | a pinned Hugging Face revision | Where the classifier files come from. Set it to `../models` to use the local copy from `fetch-models.sh`. |
+| `CLASSIFIER_MODEL_BASE` | `web/src/config.js` | `../models` | Where the classifier files come from: the copy from `fetch-models.sh`, or a URL that holds the same files. |
 | `?hub=` | page URL | none | A hub on this machine, for development. |
 | `HUB_URL` | native drone, environment | `ws://127.0.0.1:8080/ws` | The hub's WebSocket. Plain `ws://` only. |
 | `MODEL_DIR` | native drone, environment | `models` | Directory with exactly one `.gguf` plus `tokenizer.json` and `tokenizer_config.json`. The drone registers the model's name and size from the file name. |
