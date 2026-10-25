@@ -9,7 +9,7 @@ The hub lives in the sibling repo, hive-server. You need both to see the Hive wo
 The page is plain static files in `web/`: no bundler, no npm. You need Rust with the `wasm32-unknown-unknown` target, `wasm-pack`, git and Python 3; building lean also needs what llm-web's `scripts/build.sh` needs (`wasm-bindgen-cli` and a pinned nightly with `rust-src`, listed in `scripts/build-lean.sh`).
 
 ```
-CLASSIFIER_SRC=<folder or URL> ./scripts/fetch-models.sh    # the 8x8 classifier files, checksummed (web/models/); the pinned Hugging Face URL is in README.md
+./scripts/fetch-models.sh                                   # the 8x8 classifier files, pinned and checksummed (web/models/), for the tests and the native drone
 ./scripts/build-lean.sh                                     # the lean engine, built from a pinned public llm-web commit (web/lean/)
 (cd swarm-classifier && wasm-pack build --target web --release --out-dir ../web/classifier --out-name swarm_classifier)
 ./scripts/serve.py                                          # serves web/ on http://localhost:5173
@@ -17,7 +17,7 @@ CLASSIFIER_SRC=<folder or URL> ./scripts/fetch-models.sh    # the 8x8 classifier
 
 Open `http://localhost:5173/?hub=ws://localhost:8080/ws`. `serve.py` only serves files, with the cross-origin isolation headers the page needs; it does not forward `/ws`. Start hive-server first. A hub on another local port works the same way with `?hub=ws://localhost:PORT/ws` (only a hub on this machine can be chosen this way). Without `?hub=`, the page connects to `HUB_URL` in `web/src/config.js`, and when that is empty to the `/ws` of its own host.
 
-To deploy, publish `web/` on a host that sends the headers in `web/_headers` (Cloudflare Pages reads that file). The page reads the classifier from `web/models/` (`CLASSIFIER_MODEL_BASE` in `web/src/config.js`), so a deploy serves that folder too, or points `CLASSIFIER_MODEL_BASE` at a URL that holds the same files.
+To deploy, publish `web/` on a host that sends the headers in `web/_headers` (Cloudflare Pages reads that file). The page loads the classifier from a pinned Hugging Face revision (`CLASSIFIER_MODEL_BASE` in `web/src/config.js`, the same URL as in `scripts/fetch-models.sh`); `web/models/` is only for local work, leave it out of a deploy.
 
 Every URL the page loads carries a build tag (`?v=...`), and a rebuilt file stays invisible until its tag changes. After changing any file in `web/`, change the tag everywhere: it is the same string in `web/index.html` and `web/src/`. The lean engine files have their own tag, the commit in `web/lean/COMMIT`.
 

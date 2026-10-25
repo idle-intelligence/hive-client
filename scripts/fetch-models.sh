@@ -1,14 +1,10 @@
 #!/usr/bin/env bash
-# Put the 8x8 classifier files into web/models/, checked against known SHA-256 sums.
-# CLASSIFIER_SRC names where they come from: a folder, or a URL the file names are appended to.
+# Download the 8x8 classifier files into web/models/, pinned to one Hugging Face
+# revision (the one web/src/config.js loads) and checked against known SHA-256 sums.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-SRC="${CLASSIFIER_SRC:?set CLASSIFIER_SRC to the folder or URL that holds config.json, tokenizer.json and model.safetensors}"
-case "$SRC" in
-  http://*|https://*) BASE="${SRC%/}" ;;
-  *) BASE="file://$(cd "$SRC" && pwd)" ;;
-esac
+BASE=https://huggingface.co/idle-intelligence/inference-at-home/resolve/aba71068d8c3b1c22c4fc4e3bfdd9f8478b728fc/classifiers/swarm-8x8
 DEST=web/models
 mkdir -p "$DEST"
 

@@ -1,6 +1,6 @@
-import { detectHardware, extractModelSize } from "./hardware.js?v=2026-10-25-1";
-import { createClassifier } from "./classifier.js?v=2026-10-25-1"
-import { HUB_URL as BUILT_HUB_URL } from "./config.js?v=2026-10-25-1";
+import { detectHardware, extractModelSize } from "./hardware.js?v=2026-10-25-2";
+import { createClassifier } from "./classifier.js?v=2026-10-25-2"
+import { HUB_URL as BUILT_HUB_URL, CLASSIFIER_MODEL, CLASSIFIER_MODEL_SIZE } from "./config.js?v=2026-10-25-2";
 
 // --- DOM ---
 const hubStatus = document.getElementById("hub-status");
@@ -156,7 +156,7 @@ function updateBadge() {
 // --- Web Worker (lazy) ---
 function initWorker() {
   if (worker) worker.terminate();
-  worker = new Worker(new URL("./worker.js?v=2026-10-25-1", import.meta.url), { type: "module" });
+  worker = new Worker(new URL("./worker.js?v=2026-10-25-2", import.meta.url), { type: "module" });
 
   worker.onmessage = (e) => {
     const msg = e.data;
@@ -378,8 +378,8 @@ function register() {
   // Switch from observer to drone on first registration
   peerId = "drone_" + peerSuffix;
 
-  const regModel = workerReady ? model : "bert-classifier-v3";
-  const regModelSize = workerReady ? extractModelSize(model) : "4M";
+  const regModel = workerReady ? model : CLASSIFIER_MODEL;
+  const regModelSize = workerReady ? extractModelSize(model) : CLASSIFIER_MODEL_SIZE;
 
   ws.send(JSON.stringify({
     type: "register",
