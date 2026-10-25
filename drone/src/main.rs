@@ -1,11 +1,13 @@
 //! A Hive drone from the command line: the same job as a page that joined the
 //! swarm, without a browser. It loads the model and the page's classifier
-//! once, connects to the hub, registers as a tagger and an answerer, and
-//! answers each task, one at a time: a classify task with the best of the 64
-//! cells and its score, any other task with the prompt the hub wrote. When the
-//! classifier files are missing it registers as an answerer only, as a page
-//! does. When the connection drops it connects again every 5 seconds, keeping
-//! the models loaded.
+//! once, connects to the hub, and registers as a tagger and an answerer. As
+//! the page runs each model in its own worker, each runs on its own thread,
+//! one task at a time: the classifier answers a classify task with the best
+//! of the 64 cells and its score, also while the language model answers
+//! another task with the prompt the hub wrote. When the classifier files are
+//! missing it registers as an answerer only, as a page does. When the
+//! connection drops it connects again every 5 seconds, keeping the models
+//! loaded.
 //!
 //! Settings, as environment variables:
 //!   HUB_URL    the hub's websocket (default ws://127.0.0.1:8080/ws)
@@ -16,6 +18,7 @@
 use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::hash::{BuildHasher, RandomState};
+use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -31,6 +34,8 @@ const DEFAULT_SYSTEM: &str = "You are a helpful assistant.";
 const RECONNECT: Duration = Duration::from_secs(5);
 /// The hub pings every 20 seconds; this long without a frame means it is gone.
 const SILENCE: Duration = Duration::from_secs(90);
+/// How often the connection, waiting for the hub, sends the replies that are ready.
+const POLL: Duration = Duration::from_millis(20);
 /// Where scripts/fetch-models.sh puts the classifier files the page loads,
 /// from the drone's directory.
 const CLASSIFIER_DIR: &str = "../web/models";
@@ -234,54 +239,64 @@ fn random_u64() -> u64 {
     RandomState::new().hash_one(Instant::now())
 }
 
+/// Runs the tasks it is sent on its own thread, one at a time, and sends each reply to `replies`.
+fn spawn_worker(mut run: impl FnMut(&Task) -> DroneMsg + Send + 'static, replies: Sender<DroneMsg>) -> Sender<Task> {
+    let (tasks, inbox) = mpsc::channel::<Task>();
+    thread::spawn(move || {
+        for task in inbox {
+            if replies.send(run(&task)).is_err() {
+                break;
+            }
+        }
+    });
+    tasks
+}
+
+/// The drone's workers: the language model, the classifier when it loaded, and their replies.
+struct Workers {
+    answer: Sender<Task>,
+    classify: Option<Sender<Task>>,
+    replies: Receiver<DroneMsg>,
+}
+
 /// One connection to the hub, until it drops.
-fn serve(
-    hub: &str,
-    peer_id: &str,
-    model: &(String, String),
-    template: &ChatTemplate,
-    engine: &mut impl Generate,
-    classifier: Option<&impl Classify>,
-) -> Result<(), Box<dyn Error>> {
+fn serve(hub: &str, peer_id: &str, model: &(String, String), workers: &Workers) -> Result<(), Box<dyn Error>> {
     let (mut ws, _) = tungstenite::connect(hub)?;
     if let MaybeTlsStream::Plain(stream) = ws.get_ref() {
-        stream.set_read_timeout(Some(SILENCE))?;
+        stream.set_read_timeout(Some(POLL))?;
     }
     let register = DroneMsg::Register {
         peer_id: peer_id.to_string(),
         model: model.0.clone(),
         model_size: model.1.clone(),
-        capabilities: capabilities(classifier.is_some()),
+        capabilities: capabilities(workers.classify.is_some()),
     };
     ws.send(serde_json::to_string(&register)?.into())?;
-    println!("[drone] connected to {hub}, registered as {peer_id} ({})", capabilities(classifier.is_some()).join(", "));
+    println!("[drone] connected to {hub}, registered as {peer_id} ({})", capabilities(workers.classify.is_some()).join(", "));
+    let mut last_frame = Instant::now();
     loop {
-        let frame = ws.read()?;
+        for reply in workers.replies.try_iter() {
+            ws.send(serde_json::to_string(&reply)?.into())?;
+        }
+        let frame = match ws.read() {
+            Ok(frame) => frame,
+            Err(tungstenite::Error::Io(e)) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => {
+                if last_frame.elapsed() > SILENCE {
+                    return Err(format!("no frame from the hub in {} s", SILENCE.as_secs()).into());
+                }
+                continue;
+            }
+            Err(e) => return Err(e.into()),
+        };
+        last_frame = Instant::now();
         let Ok(text) = frame.to_text() else { continue };
         match serde_json::from_str::<HubMsg>(text) {
             Ok(HubMsg::Task(task)) if task.task_type == "classify" => {
-                let Some(classifier) = classifier else { continue };
-                let reply = classify(&task, classifier);
-                match &reply {
-                    DroneMsg::Result { text, inference_ms, .. } => println!("[drone] classify {}: {text} in {inference_ms} ms", task.task_id),
-                    DroneMsg::TaskFailed { reason, .. } => println!("[drone] classify {} failed: {reason}", task.task_id),
-                    DroneMsg::Register { .. } => {}
+                if let Some(classify) = &workers.classify {
+                    classify.send(task)?;
                 }
-                ws.send(serde_json::to_string(&reply)?.into())?;
             }
-            Ok(HubMsg::Task(task)) => {
-                let seed = random_u64();
-                let reply = answer(&task, template, engine, seed);
-                let name = format!("{} {} at temperature {}", task.task_type, task.task_id, params(&task, seed).temperature);
-                match &reply {
-                    DroneMsg::Result { tokens, inference_ms, tok_s, .. } => {
-                        println!("[drone] {name}: {tokens} tokens in {inference_ms} ms ({tok_s} tok/s)")
-                    }
-                    DroneMsg::TaskFailed { reason, .. } => println!("[drone] {name} failed: {reason}"),
-                    DroneMsg::Register { .. } => {}
-                }
-                ws.send(serde_json::to_string(&reply)?.into())?;
-            }
+            Ok(HubMsg::Task(task)) => workers.answer.send(task)?,
             Ok(HubMsg::Error { text }) => println!("[drone] hub error: {text}"),
             _ => {}
         }
@@ -317,8 +332,41 @@ fn main() -> Result<(), Box<dyn Error>> {
     }))?;
     println!("[drone] {} loaded on {} in {} ms", model.0, engine.backend(), start.elapsed().as_millis());
 
+    let (reply_to, replies) = mpsc::channel();
+    let answer_worker = spawn_worker(
+        move |task| {
+            let seed = random_u64();
+            let reply = answer(task, &template, &mut engine, seed);
+            let name = format!("{} {} at temperature {}", task.task_type, task.task_id, params(task, seed).temperature);
+            match &reply {
+                DroneMsg::Result { tokens, inference_ms, tok_s, .. } => {
+                    println!("[drone] {name}: {tokens} tokens in {inference_ms} ms ({tok_s} tok/s)")
+                }
+                DroneMsg::TaskFailed { reason, .. } => println!("[drone] {name} failed: {reason}"),
+                DroneMsg::Register { .. } => {}
+            }
+            reply
+        },
+        reply_to.clone(),
+    );
+    let classify_worker = classifier.map(|classifier| {
+        spawn_worker(
+            move |task| {
+                let reply = classify(task, &classifier);
+                match &reply {
+                    DroneMsg::Result { text, inference_ms, .. } => println!("[drone] classify {}: {text} in {inference_ms} ms", task.task_id),
+                    DroneMsg::TaskFailed { reason, .. } => println!("[drone] classify {} failed: {reason}", task.task_id),
+                    DroneMsg::Register { .. } => {}
+                }
+                reply
+            },
+            reply_to,
+        )
+    });
+    let workers = Workers { answer: answer_worker, classify: classify_worker, replies };
+
     loop {
-        if let Err(e) = serve(&hub, &peer_id, &model, &template, &mut engine, classifier.as_ref()) {
+        if let Err(e) = serve(&hub, &peer_id, &model, &workers) {
             println!("[drone] hub connection lost: {e}");
         }
         println!("[drone] reconnecting in {} s", RECONNECT.as_secs());
@@ -563,5 +611,47 @@ mod tests {
         }
         println!("same cell on all {}; largest score difference {worst:.6}", reference.len());
         assert!(worst < 1e-3, "score differs by {worst}");
+    }
+
+    /// A language model that takes a while to answer.
+    struct Slow;
+
+    impl Generate for Slow {
+        fn generate(&mut self, _prompt: &str, _params: &GenParams) -> Result<(String, usize), String> {
+            thread::sleep(Duration::from_millis(800));
+            Ok(("done".to_string(), 1))
+        }
+    }
+
+    /// Against a hub in the test: an answer task, then a classify task. The
+    /// classify reply comes first, while the answer is still being generated.
+    #[test]
+    fn a_classify_task_is_answered_while_an_answer_is_generated() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let hub = format!("ws://{}/ws", listener.local_addr().unwrap());
+        let (reply_to, replies) = mpsc::channel();
+        let template = template();
+        let mut slow = Slow;
+        let answer_worker = spawn_worker(move |task| answer(task, &template, &mut slow, 7), reply_to.clone());
+        let fake = FakeClassifier(Ok(r#"{"label":"world:geography","score":0.96}"#.to_string()));
+        let classify_worker = spawn_worker(move |task| classify(task, &fake), reply_to);
+        let workers = Workers { answer: answer_worker, classify: Some(classify_worker), replies };
+        thread::spawn(move || {
+            let _ = serve(&hub, "drone_test", &("m".to_string(), "1B".to_string()), &workers);
+        });
+
+        let (stream, _) = listener.accept().unwrap();
+        stream.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+        let mut ws = tungstenite::accept(stream).unwrap();
+        let read = |ws: &mut tungstenite::WebSocket<std::net::TcpStream>| serde_json::from_str::<serde_json::Value>(ws.read().unwrap().to_text().unwrap()).unwrap();
+        assert_eq!(read(&mut ws)["capabilities"], serde_json::json!(["tagger", "answerer"]));
+        let start = Instant::now();
+        ws.send(hub_task("").into()).unwrap();
+        ws.send(r#"{"type":"task","task_id":"cls_1","task_type":"classify","system":"","messages":[],"max_tokens":0,"text":"q"}"#.into()).unwrap();
+        let first = read(&mut ws);
+        assert_eq!((first["task_id"].as_str(), first["text"].as_str()), (Some("cls_1"), Some(r#"{"label":"world:geography","score":0.96}"#)));
+        assert!(start.elapsed() < Duration::from_millis(800), "classified after {:?}", start.elapsed());
+        let second = read(&mut ws);
+        assert_eq!((second["task_id"].as_str(), second["text"].as_str()), (Some("t1"), Some("done")));
     }
 }
