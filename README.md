@@ -35,7 +35,7 @@ The hub, the browser drones, the native drone, the classifier and the archivist 
 - The **hub** (hive-server) routes messages and keeps no model. It broadcasts a public log that every page shows as its feed.
 - A **browser drone** is a page that has joined. It downloads a language model into the browser cache and loads it in a Web Worker. It registers as an `answerer`. It also registers as a `tagger` once its classifier is loaded.
 - The **classifier** runs in its own Web Worker. For a question it finds the best of 64 topic cells and a score, and sends the hub that cell and that score. The hub uses the cell to decide how to handle the question. The classifier is described below.
-- The **native drone** is an answerer without a page. It does the same work on the same engine commit, with a GGUF model from disk.
+- The **native drone** is a tagger and an answerer without a page. It does the same work on the same engine commit, with a GGUF model from disk.
 - The **archivist** is not a program of its own. It is a task type: after an answer is delivered, the hub asks one answerer to summarize the exchange in five words. Any drone that answers can do it.
 
 A question travels like this: the page sends it to the hub, the hub has a tagger classify it, up to three answerers write candidate answers, another answerer picks the best, and the hub returns it to the page, while the archivist task runs afterwards. Visitors who only watch see ids, routing and timings in the feed and never the text of other people's questions. The hub's README describes the flow step by step.
@@ -106,7 +106,7 @@ Click join on the page to become a drone. Open the page in several tabs, or run 
 (cd drone && HUB_URL=ws://127.0.0.1:8080/ws ./target/release/hive-drone)
 ```
 
-The drone answers tasks only. Classifying stays with the page. SmolLM2-1.7B needs a GPU (Metal or Vulkan) to answer within the hub's task timeout; on a CPU-only machine use `./drone/fetch-model.sh qwen05`. When the hub goes away, the drone connects again every 5 seconds and keeps its model loaded.
+The drone also classifies questions, with the classifier files that `fetch-models.sh` puts in `web/models/` (`../web/models` from `drone/`), and registers as a tagger and an answerer; without those files it only answers. SmolLM2-1.7B needs a GPU (Metal or Vulkan) to answer within the hub's task timeout; on a CPU-only machine use `./drone/fetch-model.sh qwen05`. When the hub goes away, the drone connects again every 5 seconds and keeps its model loaded.
 
 ### Deploy
 

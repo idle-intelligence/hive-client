@@ -23,7 +23,7 @@ Every URL the page loads carries a build tag (`?v=...`), and a rebuilt file stay
 
 ## Native drone
 
-`drone/` is a drone without a browser: a command-line program that does what a page that joined the swarm does, with the single GGUF model in its model directory, on the same lean commit as the page. It answers tasks only; classifying stays with the page. It picks WebGPU (Metal, Vulkan) when the machine has a GPU, else the CPU. SmolLM2-1.7B-Instruct (Q4_0), the default, needs a GPU to answer within the hub's task timeout; a CPU-only box uses Qwen2.5-0.5B-Instruct (Q4_0), as the page does.
+`drone/` is a drone without a browser: a command-line program that does what a page that joined the swarm does, with the single GGUF model in its model directory, on the same lean commit as the page. It also classifies questions, with the classifier files that `scripts/fetch-models.sh` puts in `web/models/` (`../web/models` from `drone/`), and registers as a tagger and an answerer; without those files it only answers. It picks WebGPU (Metal, Vulkan) when the machine has a GPU, else the CPU. SmolLM2-1.7B-Instruct (Q4_0), the default, needs a GPU to answer within the hub's task timeout; a CPU-only box uses Qwen2.5-0.5B-Instruct (Q4_0), as the page does.
 
 ```
 ./drone/fetch-model.sh                                      # smollm2 (default) or qwen05 for CPU-only boxes; pinned, checksummed (drone/models/)
