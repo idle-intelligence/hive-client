@@ -1,8 +1,11 @@
 //! A Hive drone from the command line: the same job as a page that joined the
-//! swarm, without a browser. It loads the model once, connects to the hub,
-//! registers as an answerer, and answers each task with the prompt the hub
-//! wrote, one task at a time. When the connection drops it connects again
-//! every 5 seconds, keeping the model loaded.
+//! swarm, without a browser. It loads the model and the page's classifier
+//! once, connects to the hub, registers as a tagger and an answerer, and
+//! answers each task, one at a time: a classify task with the best of the 64
+//! cells and its score, any other task with the prompt the hub wrote. When the
+//! classifier files are missing it registers as an answerer only, as a page
+//! does. When the connection drops it connects again every 5 seconds, keeping
+//! the models loaded.
 //!
 //! Settings, as environment variables:
 //!   HUB_URL    the hub's websocket (default ws://127.0.0.1:8080/ws)
@@ -19,6 +22,7 @@ use std::time::{Duration, Instant};
 use lean::{Backend, GenParams, GgufSource, Lean, LoadOptions, TokenizerSource};
 use lean_chat::{ChatTemplate, Message};
 use serde::{Deserialize, Serialize};
+use swarm_classifier::Classifier;
 use tungstenite::stream::MaybeTlsStream;
 
 const MAX_CTX: u32 = 2048;
@@ -27,6 +31,9 @@ const DEFAULT_SYSTEM: &str = "You are a helpful assistant.";
 const RECONNECT: Duration = Duration::from_secs(5);
 /// The hub pings every 20 seconds; this long without a frame means it is gone.
 const SILENCE: Duration = Duration::from_secs(90);
+/// Where scripts/fetch-models.sh puts the classifier files the page loads,
+/// from the drone's directory.
+const CLASSIFIER_DIR: &str = "../web/models";
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 struct ChatMessage {
@@ -34,7 +41,7 @@ struct ChatMessage {
     content: String,
 }
 
-/// A task from the hub. The hub's other fields (message_id, text) are not needed here.
+/// A task from the hub. The hub's other field (message_id) is not needed here.
 #[derive(Debug, PartialEq, Deserialize)]
 struct Task {
     task_id: String,
@@ -45,6 +52,9 @@ struct Task {
     /// 0 is greedy; absent means the drone's own sampling.
     #[serde(default)]
     temperature: Option<f32>,
+    /// The question to classify, in a classify task.
+    #[serde(default)]
+    text: String,
 }
 
 /// What the hub sends. Log lines and responses are for pages, not for a drone.
@@ -165,12 +175,74 @@ fn answer(task: &Task, template: &ChatTemplate, engine: &mut impl Generate, seed
     }
 }
 
+/// Text in, the classifier's JSON out: the 64 cell scores, the best cell and its score.
+trait Classify {
+    fn classify(&self, text: &str) -> Result<String, String>;
+}
+
+impl Classify for Classifier {
+    fn classify(&self, text: &str) -> Result<String, String> {
+        Classifier::classify(self, text).map_err(|e| e.to_string())
+    }
+}
+
+fn load_classifier(dir: &Path) -> Result<Classifier, String> {
+    let read = |name: &str| std::fs::read(dir.join(name)).map_err(|e| format!("{}: {e}", dir.join(name).display()));
+    Classifier::new(&read("model.safetensors")?, &read("config.json")?, &read("tokenizer.json")?).map_err(|e| e.to_string())
+}
+
+/// The best cell and its score: what a page sends the hub for a classify task.
+#[derive(Debug, PartialEq, Serialize, Deserialize)]
+struct Cell {
+    label: String,
+    score: f64,
+}
+
+fn classify(task: &Task, classifier: &impl Classify) -> DroneMsg {
+    let start = Instant::now();
+    let cell = classifier
+        .classify(&task.text)
+        .and_then(|json| serde_json::from_str::<Cell>(&json).map_err(|e| e.to_string()))
+        .and_then(|cell| serde_json::to_string(&cell).map_err(|e| e.to_string()));
+    let inference_ms = start.elapsed().as_millis() as u64;
+    match cell {
+        Ok(text) => DroneMsg::Result {
+            task_id: task.task_id.clone(),
+            text,
+            tok_s: 0.0,
+            tokens: 0,
+            inference_ms,
+        },
+        Err(reason) => DroneMsg::TaskFailed {
+            task_id: task.task_id.clone(),
+            reason: reason.chars().take(200).collect(),
+        },
+    }
+}
+
+/// What the drone registers as: a tagger when its classifier loaded, and an answerer.
+fn capabilities(tagger: bool) -> Vec<String> {
+    let mut capabilities = Vec::new();
+    if tagger {
+        capabilities.push("tagger".to_string());
+    }
+    capabilities.push("answerer".to_string());
+    capabilities
+}
+
 fn random_u64() -> u64 {
     RandomState::new().hash_one(Instant::now())
 }
 
 /// One connection to the hub, until it drops.
-fn serve(hub: &str, peer_id: &str, model: &(String, String), template: &ChatTemplate, engine: &mut impl Generate) -> Result<(), Box<dyn Error>> {
+fn serve(
+    hub: &str,
+    peer_id: &str,
+    model: &(String, String),
+    template: &ChatTemplate,
+    engine: &mut impl Generate,
+    classifier: Option<&impl Classify>,
+) -> Result<(), Box<dyn Error>> {
     let (mut ws, _) = tungstenite::connect(hub)?;
     if let MaybeTlsStream::Plain(stream) = ws.get_ref() {
         stream.set_read_timeout(Some(SILENCE))?;
@@ -179,14 +251,24 @@ fn serve(hub: &str, peer_id: &str, model: &(String, String), template: &ChatTemp
         peer_id: peer_id.to_string(),
         model: model.0.clone(),
         model_size: model.1.clone(),
-        capabilities: vec!["answerer".to_string()],
+        capabilities: capabilities(classifier.is_some()),
     };
     ws.send(serde_json::to_string(&register)?.into())?;
-    println!("[drone] connected to {hub}, registered as {peer_id}");
+    println!("[drone] connected to {hub}, registered as {peer_id} ({})", capabilities(classifier.is_some()).join(", "));
     loop {
         let frame = ws.read()?;
         let Ok(text) = frame.to_text() else { continue };
         match serde_json::from_str::<HubMsg>(text) {
+            Ok(HubMsg::Task(task)) if task.task_type == "classify" => {
+                let Some(classifier) = classifier else { continue };
+                let reply = classify(&task, classifier);
+                match &reply {
+                    DroneMsg::Result { text, inference_ms, .. } => println!("[drone] classify {}: {text} in {inference_ms} ms", task.task_id),
+                    DroneMsg::TaskFailed { reason, .. } => println!("[drone] classify {} failed: {reason}", task.task_id),
+                    DroneMsg::Register { .. } => {}
+                }
+                ws.send(serde_json::to_string(&reply)?.into())?;
+            }
             Ok(HubMsg::Task(task)) => {
                 let seed = random_u64();
                 let reply = answer(&task, template, engine, seed);
@@ -211,6 +293,18 @@ fn main() -> Result<(), Box<dyn Error>> {
     let dir = std::env::var("MODEL_DIR").unwrap_or_else(|_| "models".to_string());
     let peer_id = std::env::var("PEER_ID").unwrap_or_else(|_| format!("drone_{:012x}", random_u64() >> 16));
 
+    let start = Instant::now();
+    let classifier = match load_classifier(Path::new(CLASSIFIER_DIR)) {
+        Ok(classifier) => {
+            println!("[drone] classifier loaded from {CLASSIFIER_DIR} in {} ms", start.elapsed().as_millis());
+            Some(classifier)
+        }
+        Err(e) => {
+            println!("[drone] classifier not loaded, answering only: {e}");
+            None
+        }
+    };
+
     let gguf = find_gguf(Path::new(&dir))?;
     let model = model_identity(&gguf);
     let template = lean_chat::read_chat_template(&format!("{dir}/tokenizer_config.json"))?;
@@ -224,7 +318,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     println!("[drone] {} loaded on {} in {} ms", model.0, engine.backend(), start.elapsed().as_millis());
 
     loop {
-        if let Err(e) = serve(&hub, &peer_id, &model, &template, &mut engine) {
+        if let Err(e) = serve(&hub, &peer_id, &model, &template, &mut engine, classifier.as_ref()) {
             println!("[drone] hub connection lost: {e}");
         }
         println!("[drone] reconnecting in {} s", RECONNECT.as_secs());
@@ -360,6 +454,7 @@ mod tests {
             messages: vec![ChatMessage { role: "user".into(), content: "Why is the sky blue?".into() }],
             max_tokens,
             temperature,
+            text: String::new(),
         }
     }
 
@@ -399,5 +494,74 @@ mod tests {
         let mut fake = Fake::new(Ok((String::new(), 0)));
         answer(&task(8, Some(0.0)), &template(), &mut fake, 7);
         assert_eq!(fake.params.unwrap().temperature, 0.0);
+    }
+
+    #[test]
+    fn a_drone_with_a_classifier_registers_as_tagger_and_answerer() {
+        assert_eq!(capabilities(true), vec!["tagger", "answerer"]);
+        assert_eq!(capabilities(false), vec!["answerer"]);
+    }
+
+    /// Replies with fixed classifier output.
+    struct FakeClassifier(Result<String, String>);
+
+    impl Classify for FakeClassifier {
+        fn classify(&self, _text: &str) -> Result<String, String> {
+            self.0.clone()
+        }
+    }
+
+    /// A classify task as hive-server sends it, and the reply as it reads it.
+    #[test]
+    fn a_classify_task_is_answered_with_the_best_cell_and_its_score() {
+        let hub = r#"{"type":"task","task_id":"cls_1","task_type":"classify","system":"","messages":[],"max_tokens":0,"text":"What is the tallest mountain in the world?"}"#;
+        let HubMsg::Task(task) = serde_json::from_str(hub).unwrap() else { panic!() };
+        assert_eq!((task.task_type.as_str(), task.text.as_str()), ("classify", "What is the tallest mountain in the world?"));
+        let fake = FakeClassifier(Ok(r#"{"scores":{"world:geography":0.96,"swarm:weather":0.01},"label":"world:geography","score":0.96}"#.to_string()));
+        let reply: serde_json::Value = serde_json::to_value(classify(&task, &fake)).unwrap();
+        assert_eq!(reply["type"], "result");
+        assert_eq!(reply["task_id"], "cls_1");
+        assert_eq!(reply["text"], r#"{"label":"world:geography","score":0.96}"#);
+        assert_eq!((reply["tokens"].as_u64(), reply["tok_s"].as_f64()), (Some(0), Some(0.0)));
+        assert!(reply["inference_ms"].is_u64());
+    }
+
+    #[test]
+    fn a_classifier_error_is_a_failed_task() {
+        let mut task = task(0, None);
+        task.task_type = "classify".to_string();
+        let reply = classify(&task, &FakeClassifier(Err("tokenize error".to_string())));
+        assert_eq!(reply, DroneMsg::TaskFailed { task_id: "t1".to_string(), reason: "tokenize error".to_string() });
+    }
+
+    /// The drone's classify answers against the reference cells and scores the
+    /// page's classifier is checked on. Needs the classifier files in
+    /// HIVE_8X8_MODEL_DIR (fetch-models.sh puts them in web/models).
+    #[test]
+    fn classify_answers_match_the_reference() {
+        let Ok(dir) = std::env::var("HIVE_8X8_MODEL_DIR") else {
+            println!("HIVE_8X8_MODEL_DIR is not set, skipping");
+            return;
+        };
+        let classifier = load_classifier(Path::new(&dir)).unwrap();
+        #[derive(Deserialize)]
+        struct Reference {
+            text: String,
+            cell: String,
+            score: f64,
+        }
+        let reference: Vec<Reference> = serde_json::from_str(include_str!("../../swarm-classifier/tests/fixtures/cell_reference.json")).unwrap();
+        let mut worst = 0.0f64;
+        for r in &reference {
+            let mut task = task(0, None);
+            task.task_type = "classify".to_string();
+            task.text = r.text.clone();
+            let DroneMsg::Result { text, .. } = classify(&task, &classifier) else { panic!("{:?}", r.text) };
+            let cell: Cell = serde_json::from_str(&text).unwrap();
+            assert_eq!(cell.label, r.cell, "{:?}", r.text);
+            worst = worst.max((cell.score - r.score).abs());
+        }
+        println!("same cell on all {}; largest score difference {worst:.6}", reference.len());
+        assert!(worst < 1e-3, "score differs by {worst}");
     }
 }
