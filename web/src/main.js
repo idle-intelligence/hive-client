@@ -1,6 +1,6 @@
-import { detectHardware, extractModelSize } from "./hardware.js?v=2026-10-24-2";
-import { createClassifier } from "./classifier.js?v=2026-10-24-2"
-import { HUB_URL as BUILT_HUB_URL } from "./config.js?v=2026-10-24-2";
+import { detectHardware, extractModelSize } from "./hardware.js?v=2026-10-25-1";
+import { createClassifier } from "./classifier.js?v=2026-10-25-1"
+import { HUB_URL as BUILT_HUB_URL } from "./config.js?v=2026-10-25-1";
 
 // --- DOM ---
 const hubStatus = document.getElementById("hub-status");
@@ -156,13 +156,13 @@ function updateBadge() {
 // --- Web Worker (lazy) ---
 function initWorker() {
   if (worker) worker.terminate();
-  worker = new Worker(new URL("./worker.js?v=2026-10-24-2", import.meta.url), { type: "module" });
+  worker = new Worker(new URL("./worker.js?v=2026-10-25-1", import.meta.url), { type: "module" });
 
   worker.onmessage = (e) => {
     const msg = e.data;
 
     if (msg.type === "init-progress") {
-      progressBar.style.display = "block";
+      progressBar.style.visibility = "visible";
       progressFill.style.width = (msg.progress * 100) + "%";
       const pct = Math.round(msg.progress * 100);
       setPeerArea(`<span class="download">${msg.text || "Loading model..."} ${pct}%</span>`);
@@ -171,7 +171,7 @@ function initWorker() {
     }
 
     if (msg.type === "init-done") {
-      progressBar.style.display = "none";
+      progressBar.style.visibility = "hidden";
       workerReady = true;
       model = msg.model;
       log(`[local] model ready (${msg.backend})`);
@@ -181,7 +181,7 @@ function initWorker() {
     }
 
     if (msg.type === "init-error") {
-      progressBar.style.display = "none";
+      progressBar.style.visibility = "hidden";
       workerFailed = true;
       setPeerArea(`<span class="err">error: ${msg.error}</span>`);
       log(`[local] model load failed: ${msg.error}`);
@@ -244,7 +244,7 @@ async function initClassifier() {
   if (classifier) classifier.terminate();
   classifier = createClassifier();
   classifier.onProgress = (msg) => {
-    progressBar.style.display = "block";
+    progressBar.style.visibility = "visible";
     progressFill.style.width = (msg.progress * 100) + "%";
     const pct = Math.round(msg.progress * 100);
     setPeerArea(`<span class="download">${msg.text || "Loading classifier..."} ${pct}%</span>`);
@@ -254,7 +254,7 @@ async function initClassifier() {
     classifierReady = true;
     // Hide progress bar after download+init
     if (workerReady || workerFailed) {
-      progressBar.style.display = "none";
+      progressBar.style.visibility = "hidden";
     }
     // Warmup: trigger WASM JIT compilation so first real classify is fast
     const warmup = await classifier.classify("warmup", 10000);
