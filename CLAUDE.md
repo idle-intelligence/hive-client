@@ -1,6 +1,6 @@
 # hive-client
 
-The page of the Hive and the native drone. The Hive is a swarm of small language models running in people's browser tabs: anyone can open this page, watch the swarm work in a log feed, ask it a question, or join it as a drone that answers with a small language model running in the tab. A small classifier, compiled to WebAssembly, sorts questions for the hub.
+The page of the Hive and the native drone. The Hive is a swarm of small language models running in people's browser tabs: anyone can open this page, watch the swarm work in a log feed, ask it a question, or join it as a drone that answers with a small language model running in the tab. A small classifier, compiled to WebAssembly, files each question under one of 64 topic cells (an 8 by 8 grid) for the hub, so that answers can be filed and retrieved per cell.
 
 The hub lives in the sibling repo, hive-server. You need both to see the Hive work.
 
@@ -9,7 +9,7 @@ The hub lives in the sibling repo, hive-server. You need both to see the Hive wo
 The page is plain static files in `web/`: no bundler, no npm. You need Rust with the `wasm32-unknown-unknown` target, `wasm-pack`, git and Python 3; building lean also needs what llm-web's `scripts/build.sh` needs (`wasm-bindgen-cli` and a pinned nightly with `rust-src`, listed in `scripts/build-lean.sh`).
 
 ```
-CLASSIFIER_SRC=<folder or URL> ./scripts/fetch-models.sh    # the 8x8 classifier files, checksummed (web/models/)
+CLASSIFIER_SRC=<folder or URL> ./scripts/fetch-models.sh    # the 8x8 classifier files, checksummed (web/models/); the pinned Hugging Face URL is in README.md
 ./scripts/build-lean.sh                                     # the lean engine, built from a pinned public llm-web commit (web/lean/)
 (cd swarm-classifier && wasm-pack build --target web --release --out-dir ../web/classifier --out-name swarm_classifier)
 ./scripts/serve.py                                          # serves web/ on http://localhost:5173
@@ -35,7 +35,7 @@ Settings, all optional, as environment variables: `HUB_URL` (default `ws://127.0
 
 ## Check it
 
-`scripts/ci.sh` fetches the classifier, builds the lean engine with `scripts/build-lean.sh`, runs the classifier's tests, runs the native drone's tests and clippy and checks it pins the same lean commit, builds the classifier's WebAssembly, and checks that the worker loads lean with its commit as build tag, that every loading URL has one build tag, and that every file the page names exists. It must pass before every commit.
+`scripts/ci.sh` fetches the classifier, builds the lean engine with `scripts/build-lean.sh`, runs the classifier's tests (the comparison with the Python reference runs only when `HIVE_8X8_MODEL_DIR` points at the model files, see README.md), runs the native drone's tests and clippy and checks it pins the same lean commit, builds the classifier's WebAssembly, and checks that the worker loads lean with its commit as build tag, that every loading URL has one build tag, and that every file the page names exists. It must pass before every commit.
 
 ## Principles
 
@@ -58,4 +58,5 @@ Read these before you change anything.
 
 - The page only shows the feed, sends questions and runs tasks. Routing is the hub's job. Models run in Web Workers, never on the main thread.
 - Anything that came from the network is shown with `textContent`, never `innerHTML`.
+- The classifier is bge-small-en-v1.5 fine-tuned, with two heads (8 domains, 64 subjects) whose product p(domain) times p(subject given domain) scores the 64 cells. Its weights are int8 with one scale per row and are dequantized to f32 at load; it runs in candle on the CPU, in its own Web Worker, and inputs are cut to 128 tokens. A message with no knowledge topic lands in `swarm:other` and is still answered. The page sends the hub the best cell and its score only, because the hub cuts a result at 2,000 characters. English only.
 - `web/src/main.js`: the feed, the connection to the hub, joining. `web/src/worker.js`: the language model. `web/src/classifier.js` and `swarm-classifier/`: the classifier. `web/src/config.js`: the hub address and the classifier files' location. `web/lean/`: the lean engine, built by `scripts/build-lean.sh` (not committed). `drone/src/main.rs`: the native drone.
