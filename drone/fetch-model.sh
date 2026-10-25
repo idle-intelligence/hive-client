@@ -2,7 +2,7 @@
 # Download the drone's model into MODEL_DIR (default drone/models): the same
 # pinned files as the page's worker, checked against known SHA-256 sums.
 # Usage: fetch-model.sh [smollm2|qwen05]   (default smollm2; qwen05 for CPU-only boxes)
-# The drone loads the single .gguf in the directory, so other .gguf files there are removed.
+# The drone loads the single .gguf in the directory and stops if it finds more than one.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -37,9 +37,6 @@ esac
 set -- $SUMS
 
 # The file is named after the model: the drone registers that name with the hub.
-for old in "$DEST"/*.gguf; do
-  [ -e "$old" ] && [ "$old" != "$DEST/$NAME.gguf" ] && rm "$old"
-done
 fetch "$SRC" "$NAME.gguf" "$1"
 fetch "$TOK/tokenizer.json" tokenizer.json "$2"
 fetch "$TOK/tokenizer_config.json" tokenizer_config.json "$3"

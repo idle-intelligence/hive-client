@@ -112,7 +112,11 @@ fn find_gguf(dir: &Path) -> Result<PathBuf, String> {
     match found.len() {
         1 => Ok(found.remove(0)),
         0 => Err(format!("no .gguf file in {}", dir.display())),
-        n => Err(format!("{n} .gguf files in {}, expected one", dir.display())),
+        n => {
+            found.sort();
+            let names: Vec<_> = found.iter().filter_map(|p| p.file_name()).map(|f| f.to_string_lossy()).collect();
+            Err(format!("{n} .gguf files in {}, expected one: {}", dir.display(), names.join(", ")))
+        }
     }
 }
 
@@ -435,7 +439,7 @@ mod tests {
         std::fs::write(dir.join("a.gguf"), "").unwrap();
         assert_eq!(find_gguf(&dir).unwrap(), dir.join("a.gguf"));
         std::fs::write(dir.join("b.gguf"), "").unwrap();
-        assert!(find_gguf(&dir).unwrap_err().starts_with("2 .gguf"));
+        assert_eq!(find_gguf(&dir).unwrap_err(), format!("2 .gguf files in {}, expected one: a.gguf, b.gguf", dir.display()));
         std::fs::remove_dir_all(&dir).unwrap();
         assert!(find_gguf(&dir).is_err());
     }
