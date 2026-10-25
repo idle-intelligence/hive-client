@@ -31,7 +31,7 @@ Every URL the page loads carries a build tag (`?v=...`), and a rebuilt file stay
 (cd drone && HUB_URL=ws://127.0.0.1:8080/ws ./target/release/hive-drone)
 ```
 
-Settings, all optional, as environment variables: `HUB_URL` (default `ws://127.0.0.1:8080/ws`; plain `ws://` only), `MODEL_DIR` (default `models`, relative to where it runs; it must hold exactly one `.gguf`, with `tokenizer.json` and `tokenizer_config.json`; the drone registers the model name and size from the file name, so `fetch-model.sh` names the file after the model) and `PEER_ID` (default `drone_` and 12 random hex digits, new at each start). When the hub goes away the drone connects again every 5 seconds, keeping the model loaded.
+Settings, all optional, as environment variables: `HUB_URL` (default `ws://127.0.0.1:8080/ws`; plain `ws://` only) and `MODEL_DIR` (default `models`, relative to where it runs; it must hold exactly one `.gguf`, with `tokenizer.json` and `tokenizer_config.json`; the drone registers the model name and size from the file name, so `fetch-model.sh` names the file after the model). The hub names the drone when it registers, a new name on every connection, and the drone prints it. When the hub goes away the drone connects again every 5 seconds, keeping the model loaded.
 
 ## Check it
 

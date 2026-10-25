@@ -5,7 +5,8 @@
 //! one task at a time: the classifier answers a classify task with the best
 //! of the 64 cells and its score, also while the language model answers
 //! another task with the prompt the hub wrote. When the classifier files are
-//! missing it registers as an answerer only, as a page does. When the
+//! missing it registers as an answerer only, as a page does. The hub names
+//! the drone when it registers, a new name on every connection. When the
 //! connection drops it connects again every 5 seconds, keeping the models
 //! loaded.
 //!
@@ -13,7 +14,6 @@
 //!   HUB_URL    the hub's websocket (default ws://127.0.0.1:8080/ws)
 //!   MODEL_DIR  where fetch-model.sh put the model files: one .gguf and its
 //!              tokenizer.json and tokenizer_config.json (default models)
-//!   PEER_ID    the drone's name (default drone_ and 12 random hex digits)
 
 use std::error::Error;
 use std::path::{Path, PathBuf};
@@ -67,6 +67,10 @@ struct Task {
 #[serde(tag = "type", rename_all = "snake_case")]
 enum HubMsg {
     Task(Task),
+    /// The name the hub gave this drone for this connection.
+    Registered {
+        peer_id: String,
+    },
     Error {
         text: String,
     },
@@ -79,7 +83,6 @@ enum HubMsg {
 #[serde(tag = "type", rename_all = "snake_case")]
 enum DroneMsg {
     Register {
-        peer_id: String,
         model: String,
         model_size: String,
         capabilities: Vec<String>,
@@ -260,19 +263,18 @@ struct Workers {
 }
 
 /// One connection to the hub, until it drops.
-fn serve(hub: &str, peer_id: &str, model: &(String, String), workers: &Workers) -> Result<(), Box<dyn Error>> {
+fn serve(hub: &str, model: &(String, String), workers: &Workers) -> Result<(), Box<dyn Error>> {
     let (mut ws, _) = tungstenite::connect(hub)?;
     if let MaybeTlsStream::Plain(stream) = ws.get_ref() {
         stream.set_read_timeout(Some(POLL))?;
     }
     let register = DroneMsg::Register {
-        peer_id: peer_id.to_string(),
         model: model.0.clone(),
         model_size: model.1.clone(),
         capabilities: capabilities(workers.classify.is_some()),
     };
     ws.send(serde_json::to_string(&register)?.into())?;
-    println!("[drone] connected to {hub}, registered as {peer_id} ({})", capabilities(workers.classify.is_some()).join(", "));
+    println!("[drone] connected to {hub}");
     let mut last_frame = Instant::now();
     loop {
         for reply in workers.replies.try_iter() {
@@ -297,6 +299,9 @@ fn serve(hub: &str, peer_id: &str, model: &(String, String), workers: &Workers) 
                 }
             }
             Ok(HubMsg::Task(task)) => workers.answer.send(task)?,
+            Ok(HubMsg::Registered { peer_id }) => {
+                println!("[drone] registered as {peer_id} ({})", capabilities(workers.classify.is_some()).join(", "))
+            }
             Ok(HubMsg::Error { text }) => println!("[drone] hub error: {text}"),
             _ => {}
         }
@@ -306,7 +311,6 @@ fn serve(hub: &str, peer_id: &str, model: &(String, String), workers: &Workers) 
 fn main() -> Result<(), Box<dyn Error>> {
     let hub = std::env::var("HUB_URL").unwrap_or_else(|_| "ws://127.0.0.1:8080/ws".to_string());
     let dir = std::env::var("MODEL_DIR").unwrap_or_else(|_| "models".to_string());
-    let peer_id = std::env::var("PEER_ID").unwrap_or_else(|_| format!("drone_{:012x}", random_u64() >> 16));
 
     let start = Instant::now();
     let classifier = match load_classifier(Path::new(CLASSIFIER_DIR)) {
@@ -366,7 +370,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let workers = Workers { answer: answer_worker, classify: classify_worker, replies };
 
     loop {
-        if let Err(e) = serve(&hub, &peer_id, &model, &workers) {
+        if let Err(e) = serve(&hub, &model, &workers) {
             println!("[drone] hub connection lost: {e}");
         }
         println!("[drone] reconnecting in {} s", RECONNECT.as_secs());
@@ -383,14 +387,13 @@ mod tests {
     #[test]
     fn register_is_what_the_hub_reads() {
         let msg = DroneMsg::Register {
-            peer_id: "drone_0123456789ab".to_string(),
             model: "SmolLM2-1.7B-Instruct-Q4_0".to_string(),
             model_size: "1.7B".to_string(),
             capabilities: vec!["answerer".to_string()],
         };
         assert_eq!(
             serde_json::to_string(&msg).unwrap(),
-            r#"{"type":"register","peer_id":"drone_0123456789ab","model":"SmolLM2-1.7B-Instruct-Q4_0","model_size":"1.7B","capabilities":["answerer"]}"#
+            r#"{"type":"register","model":"SmolLM2-1.7B-Instruct-Q4_0","model_size":"1.7B","capabilities":["answerer"]}"#
         );
     }
 
@@ -464,8 +467,12 @@ mod tests {
             HubMsg::Other
         );
         assert_eq!(
-            serde_json::from_str::<HubMsg>(r#"{"type":"error","text":"peer_id is already in use"}"#).unwrap(),
-            HubMsg::Error { text: "peer_id is already in use".to_string() }
+            serde_json::from_str::<HubMsg>(r#"{"type":"error","text":"tok_s is out of range"}"#).unwrap(),
+            HubMsg::Error { text: "tok_s is out of range".to_string() }
+        );
+        assert_eq!(
+            serde_json::from_str::<HubMsg>(r#"{"type":"registered","peer_id":"drone_0123456789ab"}"#).unwrap(),
+            HubMsg::Registered { peer_id: "drone_0123456789ab".to_string() }
         );
     }
 
@@ -637,14 +644,17 @@ mod tests {
         let classify_worker = spawn_worker(move |task| classify(task, &fake), reply_to);
         let workers = Workers { answer: answer_worker, classify: Some(classify_worker), replies };
         thread::spawn(move || {
-            let _ = serve(&hub, "drone_test", &("m".to_string(), "1B".to_string()), &workers);
+            let _ = serve(&hub, &("m".to_string(), "1B".to_string()), &workers);
         });
 
         let (stream, _) = listener.accept().unwrap();
         stream.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
         let mut ws = tungstenite::accept(stream).unwrap();
         let read = |ws: &mut tungstenite::WebSocket<std::net::TcpStream>| serde_json::from_str::<serde_json::Value>(ws.read().unwrap().to_text().unwrap()).unwrap();
-        assert_eq!(read(&mut ws)["capabilities"], serde_json::json!(["tagger", "answerer"]));
+        let register = read(&mut ws);
+        assert_eq!(register["capabilities"], serde_json::json!(["tagger", "answerer"]));
+        assert!(register.get("peer_id").is_none());
+        ws.send(r#"{"type":"registered","peer_id":"drone_0123456789ab"}"#.into()).unwrap();
         let start = Instant::now();
         ws.send(hub_task("").into()).unwrap();
         ws.send(r#"{"type":"task","task_id":"cls_1","task_type":"classify","system":"","messages":[],"max_tokens":0,"text":"q"}"#.into()).unwrap();

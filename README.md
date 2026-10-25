@@ -106,7 +106,7 @@ Click join on the page to become a drone. Open the page in several tabs, or run 
 (cd drone && HUB_URL=ws://127.0.0.1:8080/ws ./target/release/hive-drone)
 ```
 
-The drone also classifies questions, with the classifier files that `fetch-models.sh` puts in `web/models/` (`../web/models` from `drone/`), and registers as a tagger and an answerer; without those files it only answers. SmolLM2-1.7B needs a GPU (Metal or Vulkan) to answer within the hub's task timeout; on a CPU-only machine use `./drone/fetch-model.sh qwen05`. When the hub goes away, the drone connects again every 5 seconds and keeps its model loaded.
+The drone also classifies questions, with the classifier files that `fetch-models.sh` puts in `web/models/` (`../web/models` from `drone/`), and registers as a tagger and an answerer; without those files it only answers. The hub names the drone when it registers, a new name on every connection, and the drone prints it. SmolLM2-1.7B needs a GPU (Metal or Vulkan) to answer within the hub's task timeout; on a CPU-only machine use `./drone/fetch-model.sh qwen05`. When the hub goes away, the drone connects again every 5 seconds and keeps its model loaded.
 
 ### Deploy
 
@@ -122,7 +122,6 @@ Every URL the page loads carries a build tag (`?v=...`), because a rebuilt file 
 | `?hub=` | page URL | none | A hub on this machine, for development. |
 | `HUB_URL` | native drone, environment | `ws://127.0.0.1:8080/ws` | The hub's WebSocket. Plain `ws://` only. |
 | `MODEL_DIR` | native drone, environment | `models` | Directory with exactly one `.gguf` plus `tokenizer.json` and `tokenizer_config.json`. The drone registers the model's name and size from the file name. |
-| `PEER_ID` | native drone, environment | `drone_` and 12 random hex digits | The drone's name in the feed. |
 
 ## Check it
 

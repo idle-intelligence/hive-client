@@ -1,5 +1,5 @@
-import init, { Classifier } from '../classifier/swarm_classifier.js?v=2026-10-25-2';
-import { CLASSIFIER_MODEL_BASE } from './config.js?v=2026-10-25-2';
+import init, { Classifier } from '../classifier/swarm_classifier.js?v=2026-10-25-3';
+import { CLASSIFIER_MODEL_BASE } from './config.js?v=2026-10-25-3';
 
 let classifier = null;
 
@@ -18,7 +18,7 @@ self.onmessage = async (e) => {
       // Initialize WASM
       console.log('[classifier-worker] Initializing WASM...');
       const wasmStart = performance.now();
-      await init({ module_or_path: new URL('../classifier/swarm_classifier_bg.wasm?v=2026-10-25-2', import.meta.url) });
+      await init({ module_or_path: new URL('../classifier/swarm_classifier_bg.wasm?v=2026-10-25-3', import.meta.url) });
       const wasmTime = Math.round(performance.now() - wasmStart);
       console.log(`[classifier-worker] WASM initialized in ${wasmTime}ms`);
 

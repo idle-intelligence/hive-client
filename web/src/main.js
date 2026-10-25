@@ -1,6 +1,6 @@
-import { detectHardware, extractModelSize } from "./hardware.js?v=2026-10-25-2";
-import { createClassifier } from "./classifier.js?v=2026-10-25-2"
-import { HUB_URL as BUILT_HUB_URL, CLASSIFIER_MODEL, CLASSIFIER_MODEL_SIZE } from "./config.js?v=2026-10-25-2";
+import { detectHardware, extractModelSize } from "./hardware.js?v=2026-10-25-3";
+import { createClassifier } from "./classifier.js?v=2026-10-25-3"
+import { HUB_URL as BUILT_HUB_URL, CLASSIFIER_MODEL, CLASSIFIER_MODEL_SIZE } from "./config.js?v=2026-10-25-3";
 
 // --- DOM ---
 const hubStatus = document.getElementById("hub-status");
@@ -72,8 +72,8 @@ function resolveHubUrl(query, built, loc) {
 }
 
 // --- Storage ---
-// localStorage throws when storage is blocked. Without it the page still works:
-// a new peer id on every load, and no automatic join.
+// localStorage throws when storage is blocked. Without it the page still works,
+// with no automatic join.
 function storageGet(key) {
   try {
     return localStorage.getItem(key);
@@ -89,16 +89,7 @@ function storageSet(key, value) {
 }
 
 // --- Peer ID ---
-function getPeerSuffix() {
-  const raw = storageGet("hive_peer_id");
-  if (raw) return raw.replace(/^\w+_/, "");
-  const bytes = crypto.getRandomValues(new Uint8Array(6));
-  const suffix = Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
-  storageSet("hive_peer_id", suffix);
-  return suffix;
-}
-
-const peerSuffix = getPeerSuffix();
+// The name the hub gives this tab when it registers, new on every connection.
 let peerId = null;
 
 // --- State ---
@@ -110,6 +101,7 @@ const HUB_URL = resolveHubUrl(
 );
 let ws = null;
 let registered = false;
+let capabilities = []; // what this tab registered as
 let worker = null;
 let workerReady = false;
 let workerFailed = false;
@@ -144,19 +136,19 @@ function updateTitle() {
 }
 
 // --- Peer badge ---
+// The name comes from the hub, so the badge is set with textContent.
 function updateBadge() {
-  if (workerReady) {
-    const speed = tokS ? `${tokS} tok/s` : "benchmarking...";
-    setPeerArea(`<span class="badge">\uD83D\uDFE2 ${peerId} | ${speed} | ${tasksCompleted} task${tasksCompleted === 1 ? "" : "s"}</span>`);
-  } else {
-    setPeerArea(`<span class="badge">\uD83D\uDFE2 ${peerId} | classifier | ${tasksCompleted} task${tasksCompleted === 1 ? "" : "s"}</span>`);
-  }
+  const what = workerReady ? (tokS ? `${tokS} tok/s` : "benchmarking...") : "classifier";
+  const badge = document.createElement("span");
+  badge.className = "badge";
+  badge.textContent = `\uD83D\uDFE2 ${peerId} | ${what} | ${tasksCompleted} task${tasksCompleted === 1 ? "" : "s"}`;
+  peerArea.replaceChildren(badge);
 }
 
 // --- Web Worker (lazy) ---
 function initWorker() {
   if (worker) worker.terminate();
-  worker = new Worker(new URL("./worker.js?v=2026-10-25-2", import.meta.url), { type: "module" });
+  worker = new Worker(new URL("./worker.js?v=2026-10-25-3", import.meta.url), { type: "module" });
 
   worker.onmessage = (e) => {
     const msg = e.data;
@@ -320,6 +312,11 @@ function connectHub() {
 
     if (msg.type === "task") {
       handleTask(msg);
+    } else if (msg.type === "registered") {
+      peerId = msg.peer_id;
+      log(`[local] registered as ${peerId} (${capabilities.join(", ")})`);
+      updateBadge();
+      updateTitle();
     } else if (msg.type === "log") {
       log(msg.line);
     } else if (msg.type === "response") {
@@ -367,7 +364,7 @@ function register() {
   }
 
   // Build capabilities from what's actually ready
-  const capabilities = [];
+  capabilities = [];
   if (classifierReady) capabilities.push("tagger");
   if (workerReady) capabilities.push("answerer");
   if (capabilities.length === 0) {
@@ -375,23 +372,16 @@ function register() {
     return;
   }
 
-  // Switch from observer to drone on first registration
-  peerId = "drone_" + peerSuffix;
-
   const regModel = workerReady ? model : CLASSIFIER_MODEL;
   const regModelSize = workerReady ? extractModelSize(model) : CLASSIFIER_MODEL_SIZE;
 
   ws.send(JSON.stringify({
     type: "register",
-    peer_id: peerId,
     model: regModel,
     model_size: regModelSize,
     capabilities,
   }));
   storageSet("hive_was_peer", "1");
-  log(`[local] registered as ${peerId} (${capabilities.join(", ")})`);
-  updateBadge();
-  updateTitle();
 }
 
 // --- Task handling ---
@@ -555,7 +545,6 @@ async function init() {
   updateTitle();
   log("[local] detecting hardware...");
   hardware = await detectHardware();
-  peerId = "observer_" + peerSuffix;
   log(`[local] ${hardware.cores} cores, ${hardware.memory_gb}GB RAM, gpu: ${hardware.gpu || "none"}, webgpu: ${hardware.webgpu}`);
 
   if (!hardware.webgpu) {
