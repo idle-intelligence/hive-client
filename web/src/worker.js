@@ -21,7 +21,7 @@
 // No top-level await: a module worker with a top-level await can drop
 // messages posted before it resolves. self.onmessage is wired first and
 // buffers into EARLY until the real handlers are installed.
-import { getModel } from "./lib/model-cache.js?v=2026-10-26-3";
+import { getModel } from "./lib/model-cache.js?v=2026-10-26-4";
 
 const EARLY = [];
 self.onmessage = (e) => EARLY.push(e);
@@ -143,8 +143,15 @@ async function generate(data) {
     if (typeof data.temperature === "number") params.temperature = data.temperature;
     // Each drone samples differently, so the arbiter has distinct answers to pick from.
     if (params.temperature > 0) params.seed = Math.floor(Math.random() * 2 ** 32);
+    // tok_s is the generation speed: the tokens after the first, over the time from the first to the last.
+    // inference_ms is the whole task, reading the prompt included.
+    let first = 0;
+    let last = 0;
     const start = performance.now();
-    const text = await engine.generate(prompt, params);
+    const text = await engine.generate(prompt, params, () => {
+      last = performance.now();
+      first ||= last;
+    });
     const elapsed = performance.now() - start;
     const tokens = engine.tokenCount(text);
     self.postMessage({
@@ -152,7 +159,7 @@ async function generate(data) {
       task_id: data.task_id,
       text,
       tokens,
-      tok_s: Math.round((tokens / (elapsed / 1000)) * 10) / 10,
+      tok_s: tokens > 1 && last > first ? Math.round(((tokens - 1) / ((last - first) / 1000)) * 10) / 10 : 0,
       inference_ms: Math.round(elapsed),
     });
   } catch (e) {

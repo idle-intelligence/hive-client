@@ -137,17 +137,33 @@ fn model_identity(gguf: &Path) -> (String, String) {
     (name, size)
 }
 
-/// Text in, text and its token count out.
+/// Text in; out the text, its token count, and the time from its first generated token to its last.
 trait Generate {
-    fn generate(&mut self, prompt: &str, params: &GenParams) -> Result<(String, usize), String>;
+    fn generate(&mut self, prompt: &str, params: &GenParams) -> Result<(String, usize, Duration), String>;
 }
 
 impl Generate for Lean {
-    fn generate(&mut self, prompt: &str, params: &GenParams) -> Result<(String, usize), String> {
-        let text = pollster::block_on(Lean::generate(self, prompt, params, |_| {}, None)).map_err(|e| e.to_string())?;
+    fn generate(&mut self, prompt: &str, params: &GenParams) -> Result<(String, usize, Duration), String> {
+        let mut first = None;
+        let mut last = None;
+        let on_text = |_: &str| {
+            let now = Instant::now();
+            first.get_or_insert(now);
+            last = Some(now);
+        };
+        let text = pollster::block_on(Lean::generate(self, prompt, params, on_text, None)).map_err(|e| e.to_string())?;
         let tokens = self.token_count(&text).map_err(|e| e.to_string())?;
-        Ok((text, tokens))
+        let span = first.zip(last).map_or(Duration::ZERO, |(f, l)| l - f);
+        Ok((text, tokens, span))
     }
+}
+
+/// The generation speed: the tokens after the first, over the time from the first to the last.
+fn tok_s(tokens: usize, span: Duration) -> f64 {
+    if tokens < 2 || span.is_zero() {
+        return 0.0;
+    }
+    ((tokens - 1) as f64 / span.as_secs_f64() * 10.0).round() / 10.0
 }
 
 /// The page's sampling, unless the task carries its own temperature.
@@ -173,10 +189,10 @@ fn answer(task: &Task, template: &ChatTemplate, engine: &mut impl Generate, seed
         .and_then(|prompt| engine.generate(&prompt, &params(task, seed)));
     let inference_ms = start.elapsed().as_millis() as u64;
     match out {
-        Ok((text, tokens)) => DroneMsg::Result {
+        Ok((text, tokens, span)) => DroneMsg::Result {
             task_id: task.task_id.clone(),
             text,
-            tok_s: (tokens as f64 / (inference_ms.max(1) as f64 / 1000.0) * 10.0).round() / 10.0,
+            tok_s: tok_s(tokens, span),
             tokens: tokens as u32,
             inference_ms,
         },
@@ -482,19 +498,19 @@ mod tests {
 
     /// Records what it was asked and replies with a fixed outcome.
     struct Fake {
-        reply: Result<(String, usize), String>,
+        reply: Result<(String, usize, Duration), String>,
         prompt: String,
         params: Option<GenParams>,
     }
 
     impl Fake {
-        fn new(reply: Result<(String, usize), String>) -> Fake {
+        fn new(reply: Result<(String, usize, Duration), String>) -> Fake {
             Fake { reply, prompt: String::new(), params: None }
         }
     }
 
     impl Generate for Fake {
-        fn generate(&mut self, prompt: &str, params: &GenParams) -> Result<(String, usize), String> {
+        fn generate(&mut self, prompt: &str, params: &GenParams) -> Result<(String, usize, Duration), String> {
             self.prompt = prompt.to_string();
             self.params = Some(params.clone());
             self.reply.clone()
@@ -519,13 +535,20 @@ mod tests {
 
     #[test]
     fn answers_with_the_rendered_prompt_and_page_sampling() {
-        let mut fake = Fake::new(Ok(("Rayleigh scattering.".to_string(), 4)));
+        let mut fake = Fake::new(Ok(("Rayleigh scattering.".to_string(), 4, Duration::from_millis(60))));
         let reply = answer(&task(256, None), &template(), &mut fake, 7);
         assert_eq!(fake.prompt, "<system>Be brief.<user>Why is the sky blue?<assistant>");
         let p = fake.params.unwrap();
         assert_eq!((p.max_new_tokens, p.temperature, p.top_k, p.top_p, p.repetition_penalty, p.seed), (256, 0.7, 40, 0.9, 1.1, 7));
-        let DroneMsg::Result { task_id, text, tokens, .. } = reply else { panic!("{reply:?}") };
-        assert_eq!((task_id.as_str(), text.as_str(), tokens), ("t1", "Rayleigh scattering.", 4));
+        let DroneMsg::Result { task_id, text, tokens, tok_s, .. } = reply else { panic!("{reply:?}") };
+        assert_eq!((task_id.as_str(), text.as_str(), tokens, tok_s), ("t1", "Rayleigh scattering.", 4, 50.0));
+    }
+
+    #[test]
+    fn tok_s_counts_the_tokens_after_the_first_over_their_time() {
+        assert_eq!(tok_s(11, Duration::from_millis(500)), 20.0);
+        assert_eq!(tok_s(1, Duration::ZERO), 0.0);
+        assert_eq!(tok_s(0, Duration::ZERO), 0.0);
     }
 
     #[test]
@@ -543,14 +566,14 @@ mod tests {
 
     #[test]
     fn max_tokens_is_capped() {
-        let mut fake = Fake::new(Ok((String::new(), 0)));
+        let mut fake = Fake::new(Ok((String::new(), 0, Duration::ZERO)));
         answer(&task(4096, None), &template(), &mut fake, 7);
         assert_eq!(fake.params.unwrap().max_new_tokens, MAX_TOKENS);
     }
 
     #[test]
     fn temperature_zero_is_greedy() {
-        let mut fake = Fake::new(Ok((String::new(), 0)));
+        let mut fake = Fake::new(Ok((String::new(), 0, Duration::ZERO)));
         answer(&task(8, Some(0.0)), &template(), &mut fake, 7);
         assert_eq!(fake.params.unwrap().temperature, 0.0);
     }
@@ -628,9 +651,9 @@ mod tests {
     struct Slow;
 
     impl Generate for Slow {
-        fn generate(&mut self, _prompt: &str, _params: &GenParams) -> Result<(String, usize), String> {
+        fn generate(&mut self, _prompt: &str, _params: &GenParams) -> Result<(String, usize, Duration), String> {
             thread::sleep(Duration::from_millis(800));
-            Ok(("done".to_string(), 1))
+            Ok(("done".to_string(), 1, Duration::ZERO))
         }
     }
 
