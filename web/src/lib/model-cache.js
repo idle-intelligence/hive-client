@@ -1,25 +1,20 @@
-// Copied verbatim from trucs.ai lib/model-cache.js
-// (github.com/idle-intelligence/trucs.ai, branch llm-life-demo,
-// commit 920fbd93a774595dda2b15ae50cc1d0e06c34ef6). Do not fork this file —
-// pull a fresh copy from that branch instead of hand-editing it here.
-// model-cache.js — shared model download + Cache API storage for any
-// trucs.ai demo that loads one or more model files, in a page or a Worker.
-// No dependencies, dependency-free ES module.
+// Model download and Cache API storage, in a page or a Worker. Started from
+// trucs.ai's lib/model-cache.js (github.com/idle-intelligence/trucs.ai,
+// commit 920fbd93a774595dda2b15ae50cc1d0e06c34ef6); this copy downloads
+// each file in pieces, so it differs from that one.
 //
-// Written after a survey of ~20 existing model download/caching
-// implementations across trucs.ai and the idle-intelligence repos found no
-// two of them sharing code. The versioned-cache-name-with-eviction pattern
-// is copied from
-// astres/terrain-cache.js (github.com/idle-intelligence/trucs.ai,
-// origin/main) — `CACHE_NAME` + "evict caches from previous versions" —
-// generalized here to any prefix-vN cache name instead of one hardcoded
-// prefix.
+// Each file is fetched in fixed-size pieces with HTTP Range requests, and
+// each piece is stored in the cache as soon as it arrives. A download that
+// stops (a tab sent to the background, a lost connection) starts again from
+// the first piece that is not in the cache. Only one piece is held in memory
+// while downloading; the file's bytes are put together once, at the end,
+// into a single buffer of the size the server gave for the file.
 //
-// NOT supported, by decision: resuming partial downloads, HTTP revision
-// pinning, OPFS, splitting one file into pieces across cache entries (a
-// consumer that needs to feed an engine in fixed-size blocks, e.g. a GGUF
-// shard reader, does that itself after getModel hands back the whole
-// file's bytes — that's an engine-loading concern, not a caching one).
+// The versioned-cache-name-with-eviction pattern is from astres/terrain-cache.js
+// (github.com/idle-intelligence/trucs.ai, origin/main), generalized to any
+// prefix-vN cache name.
+
+const PIECE_BYTES = 32 * 1024 * 1024;
 
 // Evict any other cache whose name shares `cacheName`'s "<prefix>-vN"
 // convention but has a different version, so re-bumping the version number
@@ -48,62 +43,40 @@ async function estimateMb() {
   }
 }
 
-async function fetchBytes(url, onBytes) {
-  const r = await fetch(url);
-  if (!r.ok) throw new Error(`GET ${url}: ${r.status}`);
-  const total = Number(r.headers.get('content-length')) || 0;
+// The cache key of piece `i` of `url`. The Cache API ignores URL fragments,
+// so the piece number goes in the query.
+function pieceKey(url, i) {
+  return `${url}${url.includes('?') ? '&' : '?'}piece=${i}`;
+}
+
+// "bytes 0-33554431/993874912" -> the file's size, 993874912.
+function sizeFromContentRange(value) {
+  const m = /\/(\d+)$/.exec(value || '');
+  if (!m) throw new Error(`no file size in Content-Range "${value}"`);
+  return Number(m[1]);
+}
+
+// Downloads bytes [start, start + length) of `url` (length may be larger than
+// what is left of the file). Returns the bytes and the response's
+// Content-Range, which also states the whole file's size.
+async function fetchPiece(url, start, length, onBytes) {
+  const r = await fetch(url, { headers: { Range: `bytes=${start}-${start + length - 1}` } });
+  if (r.status !== 206) throw new Error(`GET ${url} bytes ${start}-: ${r.status}, expected 206`);
+  const contentRange = r.headers.get('content-range');
+  const size = sizeFromContentRange(contentRange);
+  const bytes = new Uint8Array(Math.min(length, size - start));
   const reader = r.body.getReader();
-  const chunks = [];
-  let loaded = 0;
+  let off = 0;
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
-    chunks.push(value);
-    loaded += value.length;
-    onBytes(loaded, total);
+    if (off + value.length > bytes.length) throw new Error(`GET ${url}: piece at ${start} longer than ${bytes.length} bytes`);
+    bytes.set(value, off);
+    off += value.length;
+    onBytes(off);
   }
-  const n = chunks.reduce((s, c) => s + c.length, 0);
-  const bytes = new Uint8Array(n);
-  let off = 0;
-  for (const c of chunks) { bytes.set(c, off); off += c.length; }
-  return bytes;
-}
-
-// Streams `url` straight into `cache`: one branch of a teed response body
-// goes to cache.put (the browser writes it to disk without JS ever holding
-// the whole file), the other branch is only counted for onBytes and its
-// chunks are discarded. Reads the bytes back from the cache once put
-// resolves, so peak JS memory holds one copy of the file instead of two
-// (a 430 MB model used to mean a 430 MB chunk buffer, a second 430 MB
-// concatenated copy, and a third copy inside cache.put's own Response —
-// over 1 GB peak on a phone). Throws if the body can't be teed or the put
-// fails; the caller falls back to plain fetchBytes.
-async function fetchToCache(url, cache, onBytes) {
-  const r = await fetch(url);
-  if (!r.ok) throw new Error(`GET ${url}: ${r.status}`);
-  const total = Number(r.headers.get('content-length')) || 0;
-  const [forCache, forCount] = r.body.tee();
-
-  const putPromise = cache.put(
-    url,
-    new Response(forCache, { headers: { 'Content-Type': 'application/octet-stream' } })
-  );
-
-  const countPromise = (async () => {
-    const reader = forCount.getReader();
-    let loaded = 0;
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      loaded += value.length;
-      onBytes(loaded, total);
-    }
-  })();
-
-  await Promise.all([putPromise, countPromise]);
-
-  const cached = await cache.match(url);
-  return new Uint8Array(await cached.arrayBuffer());
+  if (off !== bytes.length) throw new Error(`GET ${url}: piece at ${start} has ${off} of ${bytes.length} bytes`);
+  return { bytes, contentRange };
 }
 
 // Asked at most once per page/worker lifetime (navigator.storage.persist()
@@ -112,23 +85,21 @@ let persistAsked = false;
 
 // getModel(urls, { cache, onProgress, onFile, onStatus })
 //
-// - urls: the model's files as they exist on the server, in order (a
-//   single-file model is a list of one; a multi-shard model's list has one
-//   entry per shard).
+// - urls: the model's files as they exist on the server, in order. The
+//   server must answer Range requests (Hugging Face does).
 // - cache: a versioned cache name, e.g. 'qwen2.5-0.5b-instruct-gguf-v1'.
 //   Bump the version when the files at those URLs change; the old version's
 //   cache is evicted automatically. Omit to skip caching (network only).
 // - onProgress(loaded, total): bytes loaded vs. total, summed across every
-//   file in this call. `total` only includes files whose Content-Length (or
-//   cached size) is known so far, so it can grow as later files start.
+//   file in this call. `total` only includes files whose size is known so
+//   far, so it can grow as later files start.
 // - onFile(i, bytes): called as each file's bytes become available, in
-//   `urls` order, so the caller can hand files to an engine one at a time
-//   instead of waiting for the whole list.
+//   `urls` order.
 // - onStatus(message): called at most once, only if storage failed (cache
 //   open or a cache.put), with one plain sentence naming the reason and the
 //   current storage quota/usage. The downloaded bytes are still returned
-//   and handed to onFile either way — a storage failure never breaks the
-//   caller, it just means a re-download next time.
+//   either way: a storage failure never breaks the caller, it just means a
+//   re-download next time.
 //
 // Returns a Promise of the files' bytes (Uint8Array[]), in `urls` order.
 export async function getModel(urls, opts = {}) {
@@ -146,54 +117,92 @@ export async function getModel(urls, opts = {}) {
     }
   }
 
-  const cached = new Array(urls.length).fill(null);
-  if (cache) {
-    for (let i = 0; i < urls.length; i++) {
-      try { cached[i] = await cache.match(urls[i]); } catch (_) { /* treat as a miss */ }
-    }
-  }
-
-  if (cached.some((r) => !r) && !persistAsked) {
-    persistAsked = true;
-    try { await navigator.storage.persist(); } catch (_) { /* best effort */ }
-  }
-
   const sizes = new Array(urls.length).fill(0);
   const loaded = new Array(urls.length).fill(0);
   const report = () => onProgress(loaded.reduce((a, b) => a + b, 0), sizes.reduce((a, b) => a + b, 0));
 
-  const results = [];
-  for (let i = 0; i < urls.length; i++) {
-    if (cached[i]) {
-      const bytes = new Uint8Array(await cached[i].arrayBuffer());
-      sizes[i] = bytes.length;
-      loaded[i] = bytes.length;
-      report();
-      onFile(i, bytes);
-      results.push(bytes);
-      continue;
-    }
+  const match = async (key) => {
+    if (!cache) return null;
+    try { return (await cache.match(key)) || null; } catch (_) { return null; }
+  };
 
-    const onBytes = (l, t) => {
-      loaded[i] = l;
-      sizes[i] = t || sizes[i];
-      report();
-    };
-
-    let bytes;
-    if (cache) {
-      try {
-        bytes = await fetchToCache(urls[i], cache, onBytes);
-      } catch (err) {
-        if (!storageFailure) storageFailure = err;
-        bytes = await fetchBytes(urls[i], onBytes);
+  // Every piece of every file in the cache, downloading the missing ones;
+  // a piece the cache could not take is kept in memory instead.
+  const kept = urls.map(() => []);
+  for (let f = 0; f < urls.length; f++) {
+    const url = urls[f];
+    let size = null;
+    for (let i = 0; size === null || i * PIECE_BYTES < size; i++) {
+      const hit = await match(pieceKey(url, i));
+      if (hit) {
+        if (size === null) size = sizeFromContentRange(hit.headers.get('content-range'));
+        sizes[f] = size;
+        loaded[f] = Math.min((i + 1) * PIECE_BYTES, size);
+        report();
+        continue;
       }
-    } else {
-      bytes = await fetchBytes(urls[i], onBytes);
+      if (!persistAsked) {
+        persistAsked = true;
+        try { await navigator.storage.persist(); } catch (_) { /* best effort */ }
+      }
+      const start = i * PIECE_BYTES;
+      const { bytes, contentRange } = await fetchPiece(url, start, PIECE_BYTES, (n) => {
+        loaded[f] = start + n;
+        report();
+      });
+      size = sizeFromContentRange(contentRange);
+      sizes[f] = size;
+      report();
+      let stored = false;
+      if (cache) {
+        try {
+          await cache.put(pieceKey(url, i), new Response(bytes, {
+            headers: { 'Content-Type': 'application/octet-stream', 'Content-Range': contentRange },
+          }));
+          stored = true;
+        } catch (err) {
+          if (!storageFailure) storageFailure = err;
+        }
+      }
+      if (!stored) kept[f][i] = bytes;
     }
-    sizes[i] = bytes.length;
+  }
 
-    onFile(i, bytes);
+  // Each file put together once, in one buffer of the file's size. A cached
+  // piece is read as a stream straight into that buffer: reading it whole
+  // first (Response.arrayBuffer) left about as much memory again in use.
+  const results = [];
+  for (let f = 0; f < urls.length; f++) {
+    const bytes = new Uint8Array(sizes[f]);
+    for (let i = 0; i * PIECE_BYTES < sizes[f]; i++) {
+      const start = i * PIECE_BYTES;
+      const end = Math.min(start + PIECE_BYTES, sizes[f]);
+      let off = start;
+      if (kept[f][i]) {
+        bytes.set(kept[f][i], start);
+        off += kept[f][i].length;
+        kept[f][i] = undefined;
+      } else {
+        const hit = await match(pieceKey(urls[f], i));
+        if (hit) {
+          const reader = hit.body.getReader();
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            if (off + value.length > end) throw new Error(`piece ${i} of ${urls[f]} is longer than ${end - start} bytes`);
+            bytes.set(value, off);
+            off += value.length;
+          }
+        } else {
+          // The browser has dropped it from the cache since (it can clear a full origin): download it again.
+          const { bytes: piece } = await fetchPiece(urls[f], start, PIECE_BYTES, () => {});
+          bytes.set(piece, start);
+          off += piece.length;
+        }
+      }
+      if (off !== end) throw new Error(`piece ${i} of ${urls[f]} has ${off - start} of ${end - start} bytes`);
+    }
+    onFile(f, bytes);
     results.push(bytes);
   }
 
