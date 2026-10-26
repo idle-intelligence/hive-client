@@ -21,7 +21,7 @@
 // No top-level await: a module worker with a top-level await can drop
 // messages posted before it resolves. self.onmessage is wired first and
 // buffers into EARLY until the real handlers are installed.
-import { getModel } from "./lib/model-cache.js?v=2026-10-26-2";
+import { getModel } from "./lib/model-cache.js?v=2026-10-26-3";
 
 const EARLY = [];
 self.onmessage = (e) => EARLY.push(e);

@@ -1,6 +1,6 @@
-import { detectHardware, extractModelSize } from "./hardware.js?v=2026-10-26-2";
-import { createClassifier } from "./classifier.js?v=2026-10-26-2"
-import { HUB_URL as BUILT_HUB_URL, CLASSIFIER_MODEL, CLASSIFIER_MODEL_SIZE } from "./config.js?v=2026-10-26-2";
+import { detectHardware, extractModelSize } from "./hardware.js?v=2026-10-26-3";
+import { createClassifier } from "./classifier.js?v=2026-10-26-3"
+import { HUB_URL as BUILT_HUB_URL, CLASSIFIER_MODEL, CLASSIFIER_MODEL_SIZE } from "./config.js?v=2026-10-26-3";
 
 // --- DOM ---
 const hubStatus = document.getElementById("hub-status");
@@ -148,7 +148,7 @@ function updateBadge() {
 // --- Web Worker (lazy) ---
 function initWorker() {
   if (worker) worker.terminate();
-  worker = new Worker(new URL("./worker.js?v=2026-10-26-2", import.meta.url), { type: "module" });
+  worker = new Worker(new URL("./worker.js?v=2026-10-26-3", import.meta.url), { type: "module" });
 
   worker.onmessage = (e) => {
     const msg = e.data;
@@ -285,11 +285,14 @@ function startHeartbeat() {
 }
 
 function connectHub() {
+  // A hidden tab stays out of the swarm; it connects again when it is shown.
+  if (document.hidden) return;
   if (ws && (ws.readyState === WebSocket.CONNECTING || ws.readyState === WebSocket.OPEN)) {
     return;
   }
 
   ws = new WebSocket(HUB_URL);  // Assign immediately to prevent concurrent connectHub() calls
+  const socket = ws;
   setHubStatus("connecting...", "warn");
 
   ws.onopen = () => {
@@ -327,6 +330,7 @@ function connectHub() {
   };
 
   ws.onclose = () => {
+    if (socket !== ws) return; // a connection closed on hiding, already replaced on showing
     registered = false;
     waitingForResponse = false;
     askInput.disabled = false;
@@ -343,6 +347,16 @@ function connectHub() {
     // onclose will fire after this
   };
 }
+
+// A tab in the background, or on a phone when another app is open, cannot run
+// tasks: it leaves the hub at once and comes back, under a new name, when shown.
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    if (ws) ws.close();
+  } else {
+    connectHub();
+  }
+});
 
 function scheduleReconnect() {
   const jitter = Math.random() * 0.5 + 0.75; // 0.75-1.25
