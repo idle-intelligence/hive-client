@@ -32,7 +32,7 @@ const MAX_CTX: u32 = 2048;
 const MAX_TOKENS: u32 = 512;
 const DEFAULT_SYSTEM: &str = "You are a helpful assistant.";
 const RECONNECT: Duration = Duration::from_secs(5);
-/// The hub pings every 20 seconds; this long without a frame means it is gone.
+/// The hub pings every 5 seconds; this long without a frame means it is gone.
 const SILENCE: Duration = Duration::from_secs(90);
 /// How often the connection, waiting for the hub, sends the replies that are ready.
 const POLL: Duration = Duration::from_millis(20);
@@ -74,6 +74,8 @@ enum HubMsg {
     Error {
         text: String,
     },
+    /// Answered with a pong, to show the hub this drone is still running.
+    Ping,
     #[serde(other)]
     Other,
 }
@@ -98,6 +100,7 @@ enum DroneMsg {
         task_id: String,
         reason: String,
     },
+    Pong,
 }
 
 /// The one .gguf in the directory.
@@ -325,6 +328,7 @@ fn serve(hub: &str, model: &(String, String), workers: &Workers) -> Result<(), B
                 println!("[drone] registered as {peer_id} ({})", capabilities(workers.classify.is_some()).join(", "))
             }
             Ok(HubMsg::Error { text }) => println!("[drone] hub error: {text}"),
+            Ok(HubMsg::Ping) => ws.send(serde_json::to_string(&DroneMsg::Pong)?.into())?,
             _ => {}
         }
     }
@@ -369,7 +373,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                     println!("[drone] {name}: {tokens} tokens in {inference_ms} ms ({tok_s} tok/s)")
                 }
                 DroneMsg::TaskFailed { reason, .. } => println!("[drone] {name} failed: {reason}"),
-                DroneMsg::Register { .. } => {}
+                DroneMsg::Register { .. } | DroneMsg::Pong => {}
             }
             reply
         },
@@ -382,7 +386,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                 match &reply {
                     DroneMsg::Result { text, inference_ms, .. } => println!("[drone] classify {}: {text} in {inference_ms} ms", task.task_id),
                     DroneMsg::TaskFailed { reason, .. } => println!("[drone] classify {} failed: {reason}", task.task_id),
-                    DroneMsg::Register { .. } => {}
+                    DroneMsg::Register { .. } | DroneMsg::Pong => {}
                 }
                 reply
             },
@@ -496,6 +500,8 @@ mod tests {
             serde_json::from_str::<HubMsg>(r#"{"type":"registered","peer_id":"drone_0123456789ab"}"#).unwrap(),
             HubMsg::Registered { peer_id: "drone_0123456789ab".to_string() }
         );
+        assert_eq!(serde_json::from_str::<HubMsg>(r#"{"type":"ping"}"#).unwrap(), HubMsg::Ping);
+        assert_eq!(serde_json::to_string(&DroneMsg::Pong).unwrap(), r#"{"type":"pong"}"#);
     }
 
     /// Records what it was asked and replies with a fixed outcome.
