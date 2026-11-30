@@ -120,7 +120,7 @@ Every URL the page loads carries a build tag (`?v=...`), because a rebuilt file 
 | --- | --- | --- | --- |
 | `HUB_URL` | `web/src/config.js` | empty | The hub the page connects to. Empty means `/ws` on the page's own host. |
 | `?hub=` | page URL | none | A hub on this machine, for development. |
-| `HUB_URL` | native drone, environment | `ws://127.0.0.1:8080/ws` | The hub's WebSocket. Plain `ws://` only. |
+| `HUB_URL` | native drone, environment | `ws://127.0.0.1:8080/ws` | The hub's WebSocket, `ws://` or `wss://`. |
 | `MODEL_DIR` | native drone, environment | `models` | Directory with exactly one `.gguf` plus `tokenizer.json` and `tokenizer_config.json`. The drone registers the model's name and size from the file name. |
 
 ## Check it

@@ -285,8 +285,10 @@ struct Workers {
 /// One connection to the hub, until it drops.
 fn serve(hub: &str, model: &(String, String), workers: &Workers) -> Result<(), Box<dyn Error>> {
     let (mut ws, _) = tungstenite::connect(hub)?;
-    if let MaybeTlsStream::Plain(stream) = ws.get_ref() {
-        stream.set_read_timeout(Some(POLL))?;
+    match ws.get_ref() {
+        MaybeTlsStream::Plain(stream) => stream.set_read_timeout(Some(POLL))?,
+        MaybeTlsStream::Rustls(stream) => stream.sock.set_read_timeout(Some(POLL))?,
+        _ => {}
     }
     let register = DroneMsg::Register {
         model: model.0.clone(),
